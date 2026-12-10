@@ -1,0 +1,25 @@
+========================================================================
+TimeCreated       23/11/2026 09:00
+Id                7036
+Level             4
+LevelDisplayName  Informações
+ProviderName      Service Control Manager
+LogName           System
+MachineName       pc-teste
+UserId            -
+Mensagem
+O serviço fictício foi iniciado.
+
+========================================================================
+TimeCreated       23/11/2026 16:00
+Id                104
+Level             4
+LevelDisplayName  Informações
+ProviderName      Microsoft-Windows-Eventlog
+LogName           System
+MachineName       pc-teste
+UserId            S-1-5-18
+Mensagem
+O log de teste foi limpo.
+
+Descrição fictícia mantida em uma nova linha.

@@ -1,0 +1,6 @@
+timestamp,source,eventId,user,ip,host,message
+2026-11-23T12:00:00Z,Security,4625,marina-teste,192.0.2.25,estacao-teste,Falha de logon
+2026-11-23T12:02:00Z,Security,4624,marina-teste,192.0.2.25,estacao-teste,Logon com sucesso
+2026-11-23T12:20:00Z,Application,104,operador-teste,,estacao-teste,Código de aplicação sem relação com auditoria
+2026-11-23T12:25:00Z,System,1102,,,estacao-teste,Evento fictício sem código de limpeza válido para este canal
+2026-11-23T13:10:00Z,Security,4624,marina-teste,192.0.2.25,estacao-teste,Logon com sucesso

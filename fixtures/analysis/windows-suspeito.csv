@@ -1,0 +1,11 @@
+timestamp;source;eventId;user;ip;host;message
+2026-11-23T09:00:00-03:00;Security;4625;marina-teste;192.0.2.25;estacao-teste;Falha de logon
+2026-11-23T09:01:00-03:00;Security;4625;marina-teste;192.0.2.25;estacao-teste;Falha de logon
+2026-11-23T09:02:00-03:00;Security;4625;marina-teste;192.0.2.25;estacao-teste;"Falha de logon, credencial inválida"
+2026-11-23T09:03:00-03:00;Security;4625;marina-teste;192.0.2.25;estacao-teste;Falha de logon
+2026-11-23T09:04:00-03:00;Security;4625;marina-teste;192.0.2.25;estacao-teste;Falha de logon
+2026-11-23T09:05:00-03:00;Security;4624;marina-teste;192.0.2.25;estacao-teste;Logon com sucesso
+2026-11-23T09:10:00-03:00;Security;1102;operador-teste;;estacao-teste;O log de auditoria foi limpo
+2026-11-23T09:11:00-03:00;System;104;operador-teste;;estacao-teste;O log do sistema foi limpo
+registro fictício com colunas ausentes
+2026-11-23T16:11:00-03:00;Security;4624;marina-teste;192.0.2.25;estacao-teste;Logon com sucesso

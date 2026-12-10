@@ -1,0 +1,9 @@
+2026-11-23T12:00:00Z servidor-teste sshd[101]: Failed password for conta-teste from 198.51.100.20 port 51234 ssh2
+2026-11-23T12:01:00Z servidor-teste sshd[102]: Failed password for conta-teste from 198.51.100.20 port 51235 ssh2
+2026-11-23T12:02:00Z servidor-teste sshd[103]: Failed password for conta-teste from 198.51.100.20 port 51236 ssh2
+2026-11-23T12:03:00Z servidor-teste sshd[104]: Failed password for conta-teste from 198.51.100.20 port 51237 ssh2
+2026-11-23T12:04:00Z servidor-teste sshd[105]: Failed password for conta-teste from 198.51.100.20 port 51238 ssh2
+2026-11-23T12:05:00Z servidor-teste sshd[106]: Accepted publickey for conta-teste from 198.51.100.20 port 51239 ssh2
+  <13>1 2026-11-23T12:15:00Z servidor-teste audit 123 LIMPEZA [teste@555 origem="fixture"] Audit log was cleared
+Anotação fictícia sem estrutura de registro
+2026-11-23T18:30:00Z [INFO] Backup concluído

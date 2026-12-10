@@ -1,0 +1,5 @@
+2026-11-23T12:00:00Z servidor-teste sshd[101]: Failed password for conta-teste from 198.51.100.20 port 51234 ssh2
+2026-11-23T12:01:00Z servidor-teste sshd[102]: Accepted publickey for conta-teste from 198.51.100.20 port 51235 ssh2
+<13>1 2026-11-23T12:02:00Z servidor-teste audit 123 TESTE - Audit log was not cleared
+{"timestamp":"2026-11-23T12:03:00Z","source":"backup","message":"Backup concluído"}
+Nov  23 12:04:00 servidor-teste cron[104]: Verificação de rotina concluída

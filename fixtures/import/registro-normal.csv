@@ -1,0 +1,2 @@
+timestamp,source,eventId,user,ip,host,message
+2026-11-23T13:30:00Z,Security,4624,conta-teste,192.0.2.10,estacao-teste,Autenticação fictícia bem-sucedida

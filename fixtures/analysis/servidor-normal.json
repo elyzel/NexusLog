@@ -1,0 +1,6 @@
+[
+  { "@timestamp": "2026-11-23T12:00:00Z", "event": { "action": "user_login", "outcome": "failure" }, "user": { "name": "conta-teste" }, "source": { "ip": "198.51.100.20" }, "host": { "name": "servidor-teste" } },
+  { "@timestamp": "2026-11-23T12:01:00Z", "event": { "action": "user_login", "outcome": "success" }, "user": { "name": "conta-teste" }, "source": { "ip": "198.51.100.20" }, "host": { "name": "servidor-teste" } },
+  { "timestamp": "2026-11-23T12:10:00Z", "source": "audit", "action": "clear_logs", "outcome": "failure", "message": "Audit log was not cleared" },
+  { "timestamp": "2026-11-23T14:15:00Z", "source": "backup", "message": "Backup concluído" }
+]
