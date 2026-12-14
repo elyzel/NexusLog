@@ -1,0 +1,118 @@
+[
+  {
+    "timestamp": "2026-11-26T12:00:00Z",
+    "channel": "Security",
+    "eventId": 4688,
+    "host": "posto-nogueira",
+    "os": "windows",
+    "NewProcessId": "0x190",
+    "NewProcessName": "C:\\Windows\\base-demo.exe",
+    "CommandLine": "base-demo.exe"
+  },
+  {
+    "timestamp": "2026-11-26T12:02:00Z",
+    "channel": "Security",
+    "eventId": 4625,
+    "host": "posto-nogueira",
+    "os": "windows",
+    "TargetUserName": "analista-demo",
+    "TargetDomainName": "LAB",
+    "IpAddress": "192.0.2.55",
+    "LogonType": 10
+  },
+  {
+    "timestamp": "2026-11-26T12:03:00Z",
+    "channel": "Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational",
+    "eventId": 1149,
+    "host": "posto-nogueira",
+    "os": "windows",
+    "user": "LAB\\analista-demo",
+    "sourceIp": "192.0.2.55"
+  },
+  {
+    "timestamp": "2026-11-26T12:04:00Z",
+    "channel": "Security",
+    "eventId": 4624,
+    "host": "posto-nogueira",
+    "os": "windows",
+    "TargetUserName": "analista-demo",
+    "TargetDomainName": "LAB",
+    "IpAddress": "192.0.2.55",
+    "LogonType": 10
+  },
+  {
+    "timestamp": "2026-11-26T12:06:00Z",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "eventId": 1,
+    "host": "posto-nogueira",
+    "os": "windows",
+    "ProcessId": 404,
+    "Image": "C:\\Lab\\verificado-demo.exe",
+    "user": "LAB\\analista-demo"
+  },
+  {
+    "timestamp": "2026-11-26T12:07:00Z",
+    "channel": "System",
+    "eventId": 7045,
+    "host": "posto-nogueira",
+    "os": "windows",
+    "ServiceName": "ServicoDemo",
+    "user": "LAB\\analista-demo"
+  },
+  {
+    "timestamp": "2026-11-26T12:08:00Z",
+    "channel": "Security",
+    "eventId": 4698,
+    "host": "posto-nogueira",
+    "os": "windows",
+    "TaskName": "\\TarefaDemo",
+    "user": "LAB\\analista-demo"
+  },
+  {
+    "timestamp": "2026-11-26T12:09:00Z",
+    "channel": "Security",
+    "eventId": 4720,
+    "host": "posto-nogueira",
+    "os": "windows",
+    "TargetUserName": "local-demo",
+    "TargetUserSid": "S-1-5-21-100-200-300-1004",
+    "SubjectUserName": "LAB\\analista-demo"
+  },
+  {
+    "timestamp": "2026-11-26T12:10:00Z",
+    "channel": "Microsoft-Windows-PowerShell/Operational",
+    "eventId": 4104,
+    "host": "posto-nogueira",
+    "os": "windows",
+    "ScriptBlockText": "Write-Output 'teste de auditoria'",
+    "user": "LAB\\analista-demo"
+  },
+  {
+    "timestamp": "2026-11-26T12:12:00Z",
+    "channel": "Security",
+    "eventId": 4624,
+    "host": "posto-nogueira",
+    "os": "windows",
+    "TargetUserName": "analista-demo",
+    "TargetDomainName": "LAB",
+    "IpAddress": "192.0.2.55",
+    "LogonType": 10
+  },
+  {
+    "timestamp": "2026-11-26T12:15:00Z",
+    "channel": "Security",
+    "eventId": 1102,
+    "host": "posto-nogueira",
+    "os": "windows",
+    "SubjectUserName": "LAB\\analista-demo"
+  },
+  {
+    "timestamp": "2026-11-26T12:18:00Z",
+    "channel": "Security",
+    "eventId": 4688,
+    "host": "posto-nogueira",
+    "os": "windows",
+    "NewProcessId": 405,
+    "NewProcessName": "C:\\Windows\\fim-demo.exe"
+  }
+]

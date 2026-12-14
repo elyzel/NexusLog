@@ -1,0 +1,6 @@
+timestamp,channel,eventId,recordId,host,targetUserName,sourceIp,logonType,processName,commandLine,message
+2026-11-23T12:00:00Z,Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational,1149,41,estacao-pinheiro,operador-teste,192.0.2.46,10,,,Autenticação RDP registrada
+2026-11-23T12:00:01Z,Microsoft-Windows-TerminalServices-LocalSessionManager/Operational,21,42,estacao-pinheiro,operador-teste,192.0.2.46,10,,,Sessão remota iniciada
+2026-11-23T12:03:00Z,Security,4698,43,estacao-pinheiro,operador-teste,,,,,Tarefa fictícia de inventário registrada
+2026-11-23T12:04:00Z,System,7045,44,estacao-pinheiro,,,,nexus-demo.exe,nexus-demo.exe --status,Serviço fictício instalado
+2026-11-23T12:05:00Z,Security,1102,45,estacao-pinheiro,operador-teste,,,,,Trilha de auditoria limpa

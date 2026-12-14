@@ -1,0 +1,5 @@
+<38>1 2026-11-23T12:01:00Z srv-ipe sshd 142 - - Failed password for visitante-teste from 203.0.113.20 port 40222 ssh2
+<38>1 2026-11-23T12:02:00Z srv-ipe sshd 143 - - Accepted publickey for analista-teste from 203.0.113.21 port 40223 ssh2
+<85>1 2026-11-23T12:03:00Z srv-ipe sudo 144 - - analista-teste : TTY=pts/0 ; USER=root ; COMMAND=/usr/bin/uptime
+<78>1 2026-11-23T12:04:00Z srv-ipe CRON 145 - - (analista-teste) CMD (/usr/bin/uptime)
+Nov 23 12:05:00 srv-ipe sshd[146]: Accepted publickey for analista-teste from 203.0.113.21 port 40224 ssh2

@@ -1,0 +1,5 @@
+2026-11-26T09:01:00-03:00 srv-cedro sshd[301]: Failed password for operador-demo from 203.0.113.18 port 42220 ssh2
+2026-11-26T09:05:00-03:00 srv-cedro sshd[301]: Accepted publickey for operador-demo from 203.0.113.18 port 42220 ssh2
+2026-11-26T09:06:00-03:00 srv-cedro sudo[312]: operador-demo : TTY=pts/1 ; USER=root ; COMMAND=/usr/bin/true
+2026-11-26T09:11:00-03:00 srv-cedro crontab[318]: (operador-demo) REPLACE (operador-demo)
+node=srv-cedro type=EXECVE msg=audit(1795695180.120:30): argc=1 a0="true"

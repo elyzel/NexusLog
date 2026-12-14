@@ -3,20 +3,16 @@
   <head>
     <!-- content-security-policy -->
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0b111c" />
     <link rel="icon" href="data:," />
     <title>NexusLog — Análise de logs</title>
   </head>
   <body>
-    <div id="root">
-      <main style="max-width: 36rem; margin: 4rem auto; padding: 0 1rem; font: 1rem/1.6 system-ui, sans-serif;">
-        <h1>NexusLog</h1>
-        <p>No Windows, clique duas vezes em <strong>Abrir NexusLog.cmd</strong> na pasta do projeto. Mantenha a janela do terminal aberta enquanto usa o aplicativo.</p>
-        <p>Em outros sistemas, execute <code>pnpm dev</code> e abra o endereço exibido no terminal.</p>
-        <noscript><p>Ative o JavaScript no navegador para usar o NexusLog.</p></noscript>
-      </main>
-    </div>
-    <script type="module" src="/src/main.tsx"></script>
+    <div id="root"></div>
+    <noscript>
+      <p style="margin: 2rem; color: #fff; font-family: system-ui, sans-serif;">Ative o JavaScript no navegador para usar o NexusLog.</p>
+    </noscript>
+    <script type="module" src="/src/app/main.tsx"></script>
   </body>
 </html>

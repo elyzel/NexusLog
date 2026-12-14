@@ -1,0 +1,16 @@
+[
+  {"timestamp":"2026-11-23T12:00:00Z","channel":"Security","eventId":4625,"host":"estacao-cedro","targetUserName":"analista-teste","sourceIp":"192.0.2.43","message":"Falha fictícia 1"},
+  {"timestamp":"2026-11-23T12:00:10Z","channel":"Security","eventId":4625,"host":"estacao-cedro","targetUserName":"analista-teste","sourceIp":"192.0.2.43","message":"Falha fictícia 2"},
+  {"timestamp":"2026-11-23T12:00:20Z","channel":"Security","eventId":4625,"host":"estacao-cedro","targetUserName":"analista-teste","sourceIp":"192.0.2.43","message":"Falha fictícia 3"},
+  {"timestamp":"2026-11-23T12:00:30Z","channel":"Security","eventId":4625,"host":"estacao-cedro","targetUserName":"analista-teste","sourceIp":"192.0.2.43","message":"Falha fictícia 4"},
+  {"timestamp":"2026-11-23T12:00:40Z","channel":"Security","eventId":4625,"host":"estacao-cedro","targetUserName":"analista-teste","sourceIp":"192.0.2.43","message":"Falha fictícia 5"},
+  {"timestamp":"2026-11-23T12:01:00Z","channel":"Security","eventId":4624,"host":"estacao-cedro","targetUserName":"analista-teste","sourceIp":"192.0.2.43","message":"Acesso fictício registrado"},
+  {"timestamp":"2026-11-23T12:02:00Z","channel":"Security","eventId":4624,"host":"estacao-cedro","targetUserSid":"S-1-5-18","message":"Conta de serviço em teste"},
+  {"timestamp":"2026-11-23T12:02:40Z","channel":"Security","eventId":4624,"host":"estacao-cedro","targetUserName":"SYSTEM","targetDomainName":"NT AUTHORITY","message":"Mesmo serviço por nome"},
+  {"timestamp":"2026-11-23T12:03:00Z","channel":"Security","eventId":4624,"host":"estacao-cedro","targetUserSid":"S-1-5-19","message":"Serviço local fictício"},
+  {"timestamp":"2026-11-23T12:04:00Z","channel":"Security","eventId":4625,"host":"estacao-cedro","targetUserSid":"S-1-5-21-101-202-303-1616","message":"SID de teste desconhecido"},
+  {"timestamp":"2026-11-23T12:05:00Z","channel":"System","eventId":7045,"host":"estacao-cedro","message":"Instalação fictícia de serviço"},
+  {"timestamp":"2026-11-23T12:09:00Z","channel":"Security","eventId":1102,"host":"estacao-cedro","subjectUserName":"analista-teste","message":"Limpeza fictícia registrada"},
+  {"timestamp":"2026-11-23T12:14:00Z","channel":"System","eventId":41,"host":"estacao-cedro","message":"Reinício fictício"},
+  {"timestamp":"2026-11-23T12:15:00Z","channel":"Security","eventId":4624,"host":"estacao-ipe","targetUserName":"observador-teste","sourceIp":"203.0.113.24","message":"Acesso de contraste em outro host"}
+]

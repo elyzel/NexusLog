@@ -1,0 +1,12 @@
+timestamp,channel,eventId,host,user,sourceIp,targetLogonId,newProcessId,parentProcessId,message
+2026-11-23T12:00:00Z,Security,4625,estacao-cedro,operador-teste,192.0.2.43,0,,,Tentativa fictícia 1
+2026-11-23T12:00:15Z,Security,4625,estacao-cedro,operador-teste,192.0.2.43,0,,,Tentativa fictícia 2
+2026-11-23T12:00:30Z,Security,4625,estacao-cedro,operador-teste,192.0.2.43,0,,,Tentativa fictícia 3
+2026-11-23T12:00:45Z,Security,4625,estacao-cedro,operador-teste,192.0.2.43,0,,,Tentativa fictícia 4
+2026-11-23T12:01:00Z,Security,4625,estacao-cedro,operador-teste,192.0.2.43,0,,,Tentativa fictícia 5
+2026-11-23T12:01:05Z,Security,4624,estacao-cedro,operador-teste,192.0.2.43,0x44,,,Autenticação fictícia
+2026-11-23T12:01:15Z,Security,4688,estacao-cedro,operador-teste,192.0.2.43,0x44,0x64,0x21,Processo teste
+2026-11-23T12:01:20Z,Security,4688,estacao-cedro,operador-teste,192.0.2.43,0x44,0x65,0x64,Processo filho teste
+2026-11-23T12:03:00Z,Security,1102,estacao-cedro,operador-teste,192.0.2.43,0x44,,,Limpeza fictícia
+2026-11-23T12:04:00Z,System,41,estacao-cedro,,,,,,Reinício fictício
+2026-11-23T20:00:00Z,Security,4624,estacao-ipe,observador-teste,203.0.113.24,0x44,,,Outro host fictício

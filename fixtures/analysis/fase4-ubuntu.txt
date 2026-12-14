@@ -1,0 +1,15 @@
+<38>1 2026-11-25T13:00:00Z srv-ipe sshd 101 - - Failed password for conta-teste from 203.0.113.24 port 40300 ssh2
+<38>1 2026-11-25T13:00:20Z srv-ipe sshd 102 - - Failed password for conta-teste from 203.0.113.24 port 40301 ssh2
+<38>1 2026-11-25T13:00:40Z srv-ipe sshd 103 - - Failed password for conta-teste from 203.0.113.24 port 40302 ssh2
+<38>1 2026-11-25T13:01:00Z srv-ipe sshd 104 - - Accepted publickey for conta-teste from 203.0.113.24 port 40303 ssh2
+<85>1 2026-11-25T13:02:00Z srv-ipe sudo 105 - - pam_unix(sudo:auth): authentication failure
+<85>1 2026-11-25T13:02:10Z srv-ipe su 106 - - pam_unix(su:auth): authentication failure
+<85>1 2026-11-25T13:03:00Z srv-ipe useradd 107 - - new user: name=conta-ficticia
+<85>1 2026-11-25T13:03:10Z srv-ipe usermod 108 - - change user conta-ficticia shell
+<78>1 2026-11-25T13:04:00Z srv-ipe crontab 109 - - (conta-teste) REPLACE (conta-teste)
+<78>1 2026-11-25T13:04:10Z srv-ipe CRON 110 - - (conta-teste) CMD (/usr/bin/uptime)
+<78>1 2026-11-25T13:04:20Z srv-ipe systemd 111 - - Created symlink /etc/systemd/system/timers.target.wants/rotina-teste.timer.
+<78>1 2026-11-25T13:05:00Z srv-ipe dpkg 112 - - install pacote-teste:amd64 <none> 1.0
+<78>1 2026-11-25T13:05:30Z srv-ipe dpkg 112 - - upgrade pacote-teste:amd64 1.0 1.1
+<3>1 2026-11-25T13:06:00Z srv-ipe kernel 113 - - Out of memory: Killed process 9090 (app-teste)
+<5>1 2026-11-25T13:07:00Z srv-ipe kernel 114 - - module driver-teste loaded

@@ -1,0 +1,48 @@
+import type { SnapshotItem } from './collection'
+import type { EventRow } from './investigation'
+
+export interface CasePage<T> { total: number; items: T[] }
+
+export type EntityKind = 'user' | 'ip' | 'host' | 'process'
+export interface EntityRef { kind: EntityKind; key: string; label: string }
+export interface EntitySummary extends EntityRef {
+  count: number
+  first: string | null
+  last: string | null
+  sourceCount: number
+}
+export interface EntityHistory {
+  entity: EntitySummary
+  relations: CasePage<EntityRef & { count: number }>
+  rows: CasePage<EventRow>
+}
+
+export const inventoryKinds = {
+  process: 'Processos', service: 'Serviços', task: 'Tarefas agendadas', registry: 'Registro',
+  tcp: 'Conexões TCP', user: 'Usuários locais', wmi: 'WMI', cron: 'Crontab',
+  timer: 'Timers', unit: 'Unidades systemd', other: 'Outros snapshots',
+}
+export type InventoryKind = keyof typeof inventoryKinds
+export type InventorySort = 'signals' | 'kind' | 'host' | 'time'
+export interface InventoryEntry {
+  item: SnapshotItem
+  kind: InventoryKind
+  name: string
+  signals: { title: string; detail: string; eventId?: string }[]
+}
+export interface InventoryPage extends CasePage<InventoryEntry> {
+  kinds: { kind: InventoryKind; label: string }[]
+}
+
+export interface AuditObservation {
+  label: string
+  hosts: { host: string; count: number; detail: string }[]
+}
+export interface QualityAlert {
+  type: 'clock' | 'offset' | 'journal' | 'browser' | 'prefetch' | 'channel'
+  title: string
+  detail: string
+  evidence: { host?: string; source: string; eventId?: string }[]
+  evidenceCount: number
+}
+export interface CoverageQuality { audits: AuditObservation[]; alerts: QualityAlert[] }
