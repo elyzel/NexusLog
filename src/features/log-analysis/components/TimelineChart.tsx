@@ -4,6 +4,7 @@ import { init, use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { useEffect, useRef } from 'react'
 import type { TimelineBucket } from '../model/log'
+import { aggregateZone } from './report-format'
 
 use([BarChart, LineChart, DataZoomSliderComponent, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 
@@ -17,7 +18,7 @@ export default function TimelineChart({ buckets, zone = 'UTC', global = false }:
     const chart = init(container.current)
     const zoom = !global && buckets.length > 24
     const times = new Intl.DateTimeFormat('pt-BR', {
-      day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: zone,
+      day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: aggregateZone(zone),
     })
     chart.setOption({
       animation: false,

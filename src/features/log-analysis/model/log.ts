@@ -1,4 +1,5 @@
 import type { CaseCollection } from './collection'
+import type { TimeStatus } from './temporal'
 
 export type EventPrecision = 'ms' | 's' | 'min' | 'day' | 'unknown'
 export type EventOs = 'windows' | 'ubuntu' | 'linux'
@@ -36,6 +37,10 @@ export interface LogEvent {
   tsUtc?: string | null
   tsOriginal?: string | null
   tzAssumed?: boolean
+  timeStatus?: TimeStatus
+  timeZoneOriginal?: string
+  timeZoneApplied?: string
+  timeOffset?: string
   precision?: EventPrecision
   os?: EventOs
   recordId?: string

@@ -2,11 +2,13 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState, type RefObject 
 import { NavRail, openReportSection, reportPanelId, reportSections, reportTabId, useReportSection, type ReportSection } from '../../../app/NavRail'
 import { caseNarrative, type NarrativePin } from '../analysis/narrative'
 import { emptyFilters, laneOrder, type CaseFilters, type InvestigationInfo, type Period } from '../model/investigation'
+import { displayTimeZone } from '../model/temporal'
 import type { EventCategory, Finding } from '../model/log'
 import type { EntityRef } from '../model/case-evidence'
 import { EntitiesTab, InventoryTab, QualityTab } from './CaseEvidenceTabs'
 import { AnalysisSummary, ReportHeader, RulesOverview, type ReportProps } from './AnalysisResults'
 import { CollectionOverview } from './CollectionOverview'
+import { CaseTimeSummary } from './CaseTimeSummary'
 import { DashboardOverview } from './DashboardOverview'
 import { FindingsTable } from './FindingsTable'
 import { EventPanel, InvestigationTimeline } from './InvestigationTimeline'
@@ -54,7 +56,8 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
   const tab = useReportSection()
   const [activityOpen, setActivityOpen] = useState(false)
   const [filters, setFilters] = useState<CaseFilters>(emptyFilters)
-  const [zone, setZone] = useState('UTC')
+  const [fallbackZone, setFallbackZone] = useState('UTC')
+  const zone = props.temporal ? displayTimeZone(props.temporal.configuration.display) : fallbackZone
   const [sequence, setSequence] = useState<number | null>(null)
   const [eventId, setEventId] = useState<string | null>(null)
   const [minutes, setMinutes] = useState(10)
@@ -65,6 +68,14 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
   const pinnedIds = useMemo(() => new Set(Object.keys(pinned)), [pinned])
   const lastFocus = useRef<HTMLElement | null>(null)
   const request = useWorkerClient(worker)
+  const priorReport = useRef(report)
+  useEffect(() => {
+    if (priorReport.current === report) return
+    priorReport.current = report
+    setFilters((previous) => ({ ...previous, period: null }))
+    setSequence(null)
+    setEventId(null)
+  }, [report])
   const deferFilters = useDeferredValue(filters)
   const [queryFilters, setQueryFilters] = useState(deferFilters)
   useEffect(() => {
@@ -72,7 +83,7 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
     return () => window.clearTimeout(timer)
   }, [deferFilters])
   const viewCommand = useMemo(() => ({ kind: 'view', filters: queryFilters, sequence }) as const, [queryFilters, sequence])
-  const { result, loading, error } = useWorkerQuery(request, viewCommand)
+  const { result, loading, error } = useWorkerQuery(request, viewCommand, report)
   const view = result?.view
   const viewId = result?.token
   const detailCommand = useMemo(() => eventId && viewId !== undefined ? ({ kind: 'detail', id: eventId, minutes, viewId }) as const : null, [eventId, minutes, viewId])
@@ -154,7 +165,14 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
             onChange={(event) => setFilters((current) => ({ ...current, user: event.target.value }))} />
           <input aria-label="Filtrar por IP" type="text" placeholder="Endereço IP" className="report-field !min-h-9" value={filters.ip}
             onChange={(event) => setFilters((current) => ({ ...current, ip: event.target.value }))} />
-          <select className="report-field !min-h-9" aria-label="Fuso exibido" value={zone} onChange={(event) => setZone(event.target.value)}>
+          <select className="report-field !min-h-9" aria-label="Fuso exibido" value={zone} onChange={(event) => {
+            const choice = event.target.value
+            if (props.temporal) props.onDisplayZone?.({ mode: choice === 'source' ? 'origin' : choice === 'UTC' ? 'utc' : 'custom',
+              zone: choice === 'source' ? 'UTC' : choice })
+            else setFallbackZone(choice)
+          }}>
+            {props.temporal && <option value="source">Fuso de cada evento</option>}
+            {zone !== 'source' && !displayZones.includes(zone) && <option value={zone}>{zone}</option>}
             {displayZones.map((item) => <option key={item} value={item}>{item === 'UTC' ? 'Exibição em UTC' : item === 'America/Sao_Paulo' ? 'Exibição em Brasília' : item}</option>)}
           </select>
         </div>
@@ -188,6 +206,7 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
               tactic={filters.tactic} onTactic={(tactic) => setFilters((current) => ({ ...current, tactic }))}
               onSequence={openSequence} onCoverage={() => goToSection('cobertura')} />
             <AnalysisSummary {...props} report={summary} displayZone={zone} compact />
+            {props.temporal && <CaseTimeSummary time={props.temporal} onReconfigure={props.onReconfigure} />}
             <details className="rounded-xl border border-slate-700 p-3" open={activityOpen} onToggle={(event) => setActivityOpen(event.currentTarget.open)}>
               <summary className="cursor-pointer text-sm font-medium text-teal-200">Ver gráfico agregado de atividade</summary>
               {activityOpen && <div className="mt-3"><DashboardOverview timeline={view.timeline} zone={zone} global /></div>}

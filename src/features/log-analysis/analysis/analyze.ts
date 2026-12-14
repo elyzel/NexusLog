@@ -100,6 +100,15 @@ export function analyzeRecords(
   path?: string,
   retain?: (events: LogEvent[]) => void,
 ): AnalysisReport {
+  const batch = readEventBatch(read, emptyMessage, timeZone, progress, path)
+  retain?.(batch.events)
+  return summarizeEvents(batch)
+}
+
+export function readEventBatch(
+  read: RecordReader, emptyMessage: string, timeZone: string | null,
+  progress: (percent: number) => void, path?: string,
+): EventBatch {
   let lastPercent = 12
   const batch = collectEvents(read, timeZone, { path }, 0, (position) => {
     const percent = 12 + Math.floor(position * 63)
@@ -113,8 +122,7 @@ export function analyzeRecords(
   }
 
   progress(80)
-  retain?.(batch.events)
-  return summarizeEvents(batch)
+  return batch
 }
 
 export function summarizeEvents(batch: EventBatch): AnalysisReport {

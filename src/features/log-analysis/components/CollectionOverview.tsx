@@ -1,6 +1,5 @@
 import { useId, useState } from 'react'
-import { coverageWindow } from '../analysis/coverage-quality'
-import type { CaseCollection, CollectionState } from '../model/collection'
+import { coverageWindow, type CaseCollection, type CollectionState } from '../model/collection'
 import type { Period } from '../model/investigation'
 import { formatTime, numbers } from './report-format'
 

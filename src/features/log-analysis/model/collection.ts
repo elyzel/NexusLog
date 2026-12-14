@@ -1,4 +1,5 @@
 import type { EventOs } from './log'
+import type { Period } from './investigation'
 
 export interface SnapshotItem {
   kind: string
@@ -31,4 +32,13 @@ export interface CaseCollection {
   sources: CollectionStatus[]
   snapshots: SnapshotItem[]
   collectedAt: string | null
+}
+
+export function coverageWindow(source: CollectionStatus, period: Period | null) {
+  const first = Date.parse(source.firstEvent ?? '')
+  const last = Date.parse(source.lastEvent ?? '')
+  if (source.inventory || !Number.isFinite(first) || !Number.isFinite(last) || last < first) return null
+  const warning = !period ? null : period[1] < first || period[0] > last ? 'Janela fora do intervalo observado'
+    : period[0] < first || period[1] > last ? 'Janela parcialmente fora do intervalo observado' : null
+  return { duration: last - first, warning }
 }

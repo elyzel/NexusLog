@@ -1,5 +1,6 @@
 import type { AnalysisReport } from './log'
 import type { InvestigationInfo } from './investigation'
+import type { CaseTime, TimeConfiguration, TimePreview, TimeProfile } from './temporal'
 
 export const logFormats = ['txt', 'evtx', 'csv', 'html', 'json', 'zip'] as const
 export type LogFormat = (typeof logFormats)[number]
@@ -18,12 +19,18 @@ export interface ImportedFile {
 
 export interface ImportRequest {
   file: File
+  additionalFiles?: File[]
   timeZone: string | null
   mode?: ImportMode
 }
 
 export type ImportUpdate =
   | { type: 'progress'; percent: number }
+  | { type: 'temporal-required'; profile: TimeProfile }
+  | { type: 'temporal-preview'; token: number; preview: TimePreview }
+  | { type: 'temporal-error'; token: number; message: string }
   | { type: 'unavailable'; file: ImportedFile }
-  | { type: 'ready'; file: ImportedFile; report: AnalysisReport; investigation?: InvestigationInfo }
+  | { type: 'ready'; file: ImportedFile; report: AnalysisReport; investigation?: InvestigationInfo; temporal?: CaseTime }
   | { type: 'error'; message: string }
+
+export type TimeCommand = { temporal: 'preview' | 'apply'; token: number; configuration: TimeConfiguration }

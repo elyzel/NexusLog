@@ -2,7 +2,7 @@ import { useDeferredValue, useMemo, useState } from 'react'
 import { inventoryKinds, type EntityKind, type EntityRef, type InventoryKind, type InventorySort } from '../model/case-evidence'
 import { categories } from '../model/investigation'
 import { useWorkerQuery, type QueryWorker } from './investigation-client'
-import { formatTime, numbers } from './report-format'
+import { formatEventTime, formatTime, numbers } from './report-format'
 
 type EvidenceProps = { request: QueryWorker; viewId: number; zone: string; onEvent: (id: string) => void }
 const pageSize = 16
@@ -134,7 +134,7 @@ function EntityDetail({ entity, viewId, request, zone, onEvent, onTimeline, onSe
             </tr></thead>
             <tbody className="divide-y divide-slate-700 text-slate-200">
               {history.rows.items.map((row) => <tr key={row.id}>
-                <td className="p-2">{formatTime(row.timestamp, zone)}</td>
+                <td className="p-2">{formatEventTime(row.timestamp, zone, row.timeZone)}</td>
                 <td className="max-w-52 p-2 break-words">{row.source ?? 'Fonte desconhecida'} · {row.host ?? 'Host desconhecido'}</td>
                 <td className="max-w-72 p-2"><button type="button" className={link} onClick={() => onEvent(row.id)}>{row.label}</button>
                   <span className="block text-xs text-slate-300">{categories[row.lane]} · registro {row.id}</span>

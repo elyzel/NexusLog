@@ -2,10 +2,13 @@ import { FileText, Upload } from 'lucide-react'
 import { useState } from 'react'
 import type { ImportedFile } from '../model/import'
 import type { AnalysisReport } from '../model/log'
+import { displayTimeZone, type TimeDisplay } from '../model/temporal'
+import { CaseTimeSummary } from './CaseTimeSummary'
 import { DashboardOverview } from './DashboardOverview'
 import { CollectionOverview } from './CollectionOverview'
 import { FindingsTable } from './FindingsTable'
 import { formatPeriod, numbers, severity } from './report-format'
+import type { ReportTime } from './temporal-storage'
 
 const brasiliaZone = 'America/Sao_Paulo'
 const brasiliaLabel = 'Brasília, Brasil'
@@ -17,13 +20,16 @@ export interface ReportProps {
   timeZone: string | null
   onImportAnother: () => void
   onTimeZone: (timeZone: string | null) => void
+  temporal?: ReportTime
+  onReconfigure?: () => void
+  onDisplayZone?: (display: TimeDisplay) => void
 }
 
 export function ReportHeader({ file, onImportAnother, showFile = true }: Pick<ReportProps, 'file' | 'onImportAnother'> & { showFile?: boolean }) {
   return (
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">Relatório de análise</h1>
+          <h1 id="report-title" tabIndex={-1} className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">Relatório de análise</h1>
           {showFile && <p className="mt-2 flex items-center gap-2 text-sm text-slate-300">
             <FileText size={16} className="shrink-0 text-teal-300" aria-hidden="true" />
             <span dir="auto" className="break-all">{file.name}</span>
@@ -37,8 +43,8 @@ export function ReportHeader({ file, onImportAnother, showFile = true }: Pick<Re
   )
 }
 
-export function AnalysisSummary({ report, timeZone, onTimeZone, displayZone = 'UTC', compact = false }:
-  Pick<ReportProps, 'report' | 'timeZone' | 'onTimeZone'> & { displayZone?: string; compact?: boolean }) {
+export function AnalysisSummary({ report, timeZone, onTimeZone, temporal, displayZone = 'UTC', compact = false }:
+  Pick<ReportProps, 'report' | 'timeZone' | 'onTimeZone' | 'temporal'> & { displayZone?: string; compact?: boolean }) {
   const [selectedTimeZone, setSelectedTimeZone] = useState(timeZone ?? '')
   const counts = { critical: 0, high: 0, medium: 0, low: 0 }
   if (!compact) for (const finding of report.findings) counts[finding.severity] += 1
@@ -70,7 +76,7 @@ export function AnalysisSummary({ report, timeZone, onTimeZone, displayZone = 'U
             Leitura parcial do EVTX. Falhas de decodificação: {numbers.format(report.decodeFailureCount)}.
           </p>
         )}
-        {report.localTimestampCount > 0 && (
+        {!temporal && report.localTimestampCount > 0 && (
           <form
             className="mt-4 border-t border-slate-700 pt-4"
             onSubmit={(event) => { event.preventDefault(); onTimeZone(selectedTimeZone || null) }}
@@ -129,12 +135,14 @@ export function RulesOverview({ coverage }: Pick<AnalysisReport, 'coverage'>) {
 
 export function AnalysisResults(props: ReportProps) {
   const { file, report } = props
+  const zone = props.temporal ? displayTimeZone(props.temporal.configuration.display) : 'UTC'
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5">
       <ReportHeader {...props} />
-      <AnalysisSummary {...props} />
-      <DashboardOverview timeline={report.timeline} rankings={report.rankings} />
-      <FindingsTable findings={report.findings} coverage={report.coverage} evidence={report.evidence}
+      <AnalysisSummary {...props} displayZone={zone} />
+      {props.temporal && <CaseTimeSummary time={props.temporal} onReconfigure={props.onReconfigure} />}
+      <DashboardOverview timeline={report.timeline} rankings={report.rankings} zone={zone} />
+      <FindingsTable findings={report.findings} coverage={report.coverage} evidence={report.evidence} zone={zone}
         evidenceTitle={file.format === 'evtx' ? 'Registros EVTX decodificados' : 'Registros originais'} showOrigin={file.format === 'zip'} />
       {report.collection && <CollectionOverview collection={report.collection} />}
       <RulesOverview coverage={report.coverage} />

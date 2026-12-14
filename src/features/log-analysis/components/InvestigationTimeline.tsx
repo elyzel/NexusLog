@@ -5,7 +5,7 @@ import { categories, type CaseView, type EventDetails, type Period } from '../mo
 import type { EventCategory, Finding } from '../model/log'
 import { fitPeriod } from './PeriodBrush'
 import { useWorkerQuery, type QueryWorker } from './investigation-client'
-import { formatTime, numbers } from './report-format'
+import { formatEventTime, formatTime, numbers } from './report-format'
 
 const palette: Record<EventCategory, string> = {
   auth: '#5eead4', execution: '#93c5fd', persistence: '#c4b5fd', network: '#67e8f9', defense: '#fda4af',
@@ -41,7 +41,9 @@ function TimelineRows({ viewId, total, zone, request, steps, onEvent }: {
             return <div key={item.key} role="row" aria-rowindex={item.index + 2}
               className="absolute grid w-full grid-cols-[11rem_8rem_minmax(0,1fr)] items-center border-b border-slate-800 px-3"
               style={{ top: item.start, height: rowHeight }}>
-              <span role="cell" className="truncate pr-2 text-xs text-slate-300">{row && formatTime(row.timestamp, zone)}</span>
+              <span role="cell" className="truncate pr-2 text-xs text-slate-300" title={row && formatEventTime(row.timestamp, zone, row.timeZone)}>
+                {row && formatEventTime(row.timestamp, zone, row.timeZone)}
+              </span>
               <span role="cell" className="truncate pr-2 text-xs text-slate-300">{row && categories[row.lane]}</span>
               <span role="cell" className="min-w-0 truncate">{row
                 ? <button type="button" className="max-w-full truncate text-left text-teal-200"
@@ -215,7 +217,7 @@ export function InvestigationTimeline(props: TimelineProps) {
                         const marked = names.has(row.id)
                         const color = marked ? '#fef08a' : palette[lane]
                         return <g key={row.id} className="cursor-pointer" onClick={() => onEvent(row.id)}>
-                          <title>{row.label} · {formatTime(row.timestamp, zone)}</title>
+                          <title>{row.label} · {formatEventTime(row.timestamp, zone, row.timeZone)}</title>
                           {(pinned.has(row.id) || marked) && <ellipse cx={x} cy={29} rx="13" ry="9" stroke={marked ? '#fef08a' : '#f8fafc'} fill="none" />}
                           {row.flag === 'clear' ? <rect x={x - 8} y={23} width={16} height={13} fill="#fda4af" />
                             : row.flag === 'restart' ? <path d={`M${x} 22l9 14h-18z`} fill="#fdba74" />
@@ -276,9 +278,19 @@ export function EventPanel({ detail, eventId, zone, minutes, note, pinned, onMin
       {!event || !detail ? !error && <p role="status" className="mt-3 text-slate-300">Carregando registro…</p> : <>
         <p className="mt-2 text-sm text-teal-200">{detail.row.label} · {categories[detail.row.lane]}</p>
         <p className="mt-2 break-words text-sm text-slate-200">
-          {formatTime(event.timestamp, zone)} · {event.source ?? 'Fonte desconhecida'}{event.host ? ` · ${event.host}` : ''}
+          {formatEventTime(event.timestamp, zone, detail.row.timeZone)} · {event.source ?? 'Fonte desconhecida'}{event.host ? ` · ${event.host}` : ''}
           {event.eventId && <> · ID do evento {event.eventId}</>}
         </p>
+        {event.tsOriginal && <p className="mt-1 break-words text-xs text-slate-300">
+          Horário original <code>{event.tsOriginal}</code>
+          {event.timeZoneApplied && <> · Fuso definido pelo usuário {event.timeZoneApplied}</>}
+          {event.timeZoneOriginal && <> · Fuso do arquivo {event.timeZoneOriginal}</>}
+          {event.timeOffset && <> · UTC{event.timeOffset}</>}
+          {event.timeStatus === 'ambiguous' && <> · Horário ambíguo</>}
+          {event.timeStatus === 'nonexistent' && <> · Horário inexistente</>}
+          {event.timeStatus === 'invalid' && <> · Timestamp inválido</>}
+          {event.timeStatus === 'incomplete' && <> · Timestamp incompleto</>}
+        </p>}
         {event.rawRef?.path && <p className="mt-2 break-words text-sm text-slate-300">{event.rawRef.path} · Registro {event.rawRef.row} no arquivo</p>}
         {event.message && <p className="mt-2 break-words text-sm text-slate-200">{event.message}</p>}
         <div className="mt-4 flex flex-wrap gap-2">
@@ -304,7 +316,7 @@ export function EventPanel({ detail, eventId, zone, minutes, note, pinned, onMin
         </label>
         {detail.related.length ? <ul className="mt-2 divide-y divide-slate-700">
           {detail.related.map(({ row, reasons }) => <li className="py-2 text-sm" key={row.id}>
-            <button type="button" className="text-left text-teal-200" onClick={() => onEvent(row.id)}>{row.label} · {formatTime(row.timestamp, zone)}</button>
+            <button type="button" className="text-left text-teal-200" onClick={() => onEvent(row.id)}>{row.label} · {formatEventTime(row.timestamp, zone, row.timeZone)}</button>
             <p className="text-xs text-slate-300">{reasons.join(' · ')}</p>
           </li>)}
         </ul> : <p className="mt-2 text-sm text-slate-300">Nenhum evento relacionado pelos identificadores disponíveis.</p>}

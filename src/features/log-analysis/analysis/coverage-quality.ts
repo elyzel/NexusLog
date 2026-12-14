@@ -24,15 +24,6 @@ export function correctChannelStatus(source: CollectionStatus, declaredEmpty: bo
   source.firstEvent = source.lastEvent = null
 }
 
-export function coverageWindow(source: CollectionStatus, period: Period | null) {
-  const first = Date.parse(source.firstEvent ?? '')
-  const last = Date.parse(source.lastEvent ?? '')
-  if (source.inventory || !Number.isFinite(first) || !Number.isFinite(last) || last < first) return null
-  const warning = !period ? null : period[1] < first || period[0] > last ? 'Janela fora do intervalo observado'
-    : period[0] < first || period[1] > last ? 'Janela parcialmente fora do intervalo observado' : null
-  return { duration: last - first, warning }
-}
-
 const definitions = [
   { label: '4688 com linha de comando', source: (value: string) => security.test(hints(value)),
     matches: (event: LogEvent) => isWindowsCreation(event) && event.eventId === '4688' && !!event.process?.commandLine,

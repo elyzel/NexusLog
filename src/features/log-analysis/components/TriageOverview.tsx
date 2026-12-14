@@ -4,7 +4,7 @@ import type { CollectionStatus } from '../model/collection'
 import type { CaseView } from '../model/investigation'
 import type { AnalysisReport, EventOutcome, LogRanking } from '../model/log'
 import { tacticLabel, type HeatCell, type HeatState, type TriageSummary } from '../model/triage'
-import { formatTime, numbers, severity } from './report-format'
+import { aggregateZone, formatTime, numbers, severity } from './report-format'
 import { useWorkerQuery, type QueryWorker } from './investigation-client'
 
 const percents = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 })
@@ -117,7 +117,7 @@ function SourceHeatmap({ view, viewId, sources, request, zone }: {
   const { result, loading, error } = useWorkerQuery(request, command)
   const rows = result?.viewId === viewId && result.offset === offset ? result.rows : []
   const shortDate = useMemo(() => new Intl.DateTimeFormat('pt-BR', {
-    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: zone,
+    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: aggregateZone(zone),
   }), [zone])
   return (
     <section className="import-card min-w-0 rounded-2xl p-4" aria-labelledby="heatmap-title">

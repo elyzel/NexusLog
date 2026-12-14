@@ -129,7 +129,7 @@ function eventCoverage(batch: EventBatch, meta: ManifestSource, context: EventCo
   return [...groups.values()].map((row) => observedStatus(row, meta, issues.join(' ')))
 }
 
-export async function readCase(file: File, timeZone: string | null, progress: (percent: number) => void, retain?: (events: LogEvent[]) => void) {
+export async function loadCase(file: File, timeZone: string | null, progress: (percent: number) => void, expandedLimit = importLimits.expandedBytes) {
   const { entries, directoryOffset } = await readZipDirectory(file)
   const roots = new Set<string>()
   for (const { path, invalidPath } of entries) {
@@ -168,7 +168,7 @@ export async function readCase(file: File, timeZone: string | null, progress: (p
   let expanded = 0
   async function extract(entry: CaseEntry) {
     if (entry.size > importLimits.fileBytes) throw new LogImportError('A entrada excede o limite de 16 MiB por arquivo.')
-    if (expanded + entry.size > importLimits.expandedBytes) throw new LogImportError('O limite total de dados descompactados foi atingido.')
+    if (expanded + entry.size > Math.min(expandedLimit, importLimits.expandedBytes)) throw new LogImportError('O limite total de dados descompactados foi atingido.')
     expanded += entry.size
     return readZipEntry(file, entry, directoryOffset)
   }
@@ -277,6 +277,11 @@ export async function readCase(file: File, timeZone: string | null, progress: (p
   }
   if (coverage.length === 0) throw new LogImportError('O pacote não contém arquivos de eventos, inventários ou status de coleta reconhecidos.')
   progress(93)
-  retain?.(merged.events)
-  return { ...summarizeEvents(merged), collection: { sources: coverage, snapshots, collectedAt: defaults.collectedAt } }
+  return { batch: merged, collection: { sources: coverage, snapshots, collectedAt: defaults.collectedAt }, expanded }
+}
+
+export async function readCase(file: File, timeZone: string | null, progress: (percent: number) => void, retain?: (events: LogEvent[]) => void) {
+  const { batch, collection } = await loadCase(file, timeZone, progress)
+  retain?.(batch.events)
+  return { ...summarizeEvents(batch), collection }
 }

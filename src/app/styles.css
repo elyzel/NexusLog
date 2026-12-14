@@ -30,7 +30,7 @@
   overflow: clip;
 }
 
-.app-shell:has(.report-rail) {
+.app-shell:has(.retained-case:not([hidden]) .report-rail) {
   padding-inline-start: var(--report-rail-width);
 }
 
@@ -156,11 +156,11 @@
 }
 
 @media (width < 768px) {
-  .app-shell:has(.report-rail) {
+  .app-shell:has(.retained-case:not([hidden]) .report-rail) {
     padding-inline-start: 0;
   }
 
-  .app-shell:has(.report-rail) .app-shell__main {
+  .app-shell:has(.retained-case:not([hidden]) .report-rail) .app-shell__main {
     padding-block-end: calc(var(--report-bottom-height) + var(--report-bottom-inset) + 1rem);
   }
 
@@ -255,6 +255,31 @@
   border: 1px solid #304054;
   background: #121c2b;
   box-shadow: 0 20px 70px #04081380;
+}
+
+.temporal-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(46rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.temporal-dialog::backdrop {
+  background: rgba(4, 8, 19, .82);
+  backdrop-filter: blur(5px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .temporal-dialog form > fieldset {
+    animation: temporal-enter 150ms ease-out;
+  }
+  @keyframes temporal-enter {
+    from { opacity: .65; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
 }
 
 .drop-zone {

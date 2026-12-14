@@ -6,7 +6,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, Search, X } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { AnalysisReport, Finding } from '../model/log'
-import { formatPeriod, formatTime, numbers, severity } from './report-format'
+import { formatEventTime, formatPeriod, formatTime, numbers, severity } from './report-format'
 
 const rowHeight = 56
 const recordsPerPage = 20
@@ -52,7 +52,7 @@ function FindingDetails({ finding, evidence, evidenceTitle, showOrigin, zone, on
           const event = evidence[id]
           return (
             <li key={id} className="min-w-0 rounded-lg bg-slate-950 p-3">
-              <p className="mb-2 text-xs text-slate-400">Registro {id} · {formatTime(event.timestamp, zone)}</p>
+              <p className="mb-2 text-xs text-slate-400">Registro {id} · {formatEventTime(event.timestamp, zone, event.timeZoneApplied ?? event.timeZoneOriginal)}</p>
               {finding.steps?.[id] && <p className="mb-2 text-xs font-semibold text-amber-200">{finding.steps[id]}</p>}
               {showOrigin && event.rawRef?.path && (
                 <p className="mb-2 break-words text-xs text-slate-300">

@@ -2,9 +2,22 @@
 
 Para aprender a interpretar o relatório com um caso fictício, siga o [guia prático de investigação](guia-de-investigacao.md).
 
-## Importar um arquivo
+## Importar arquivos
 
 Selecione **Importar Logs Padrão** para logs gerais. Arrastar o arquivo para a área de importação também usa esse modo. Para arquivos exportados pelo Intelligent Log Extractor, selecione **Importar Logs do ExtractorLog**.
+
+O seletor aceita uma seleção múltipla no mesmo modo de importação. A seleção inteira tem limite de 64 MiB, inclusive para a soma dos dados descompactados, e até 512 arquivos. Cada arquivo avulso continua sujeito ao limite de 16 MiB.
+
+### Configurar o fuso dos logs
+
+1. Se houver eventos com data e hora completas e sem fuso, o NexusLog abre **Configurar horários da importação** antes do relatório. Escolha um fuso de origem para todo o conjunto ou selecione **Configurar fontes individualmente** para indicar o fuso de cada grupo de arquivo, canal e host. A pesquisa aceita cidade, país, identificador IANA ou offset no horário da amostra daquela fonte.
+2. Escolha o **Formato de exibição**. UTC é o padrão. **Mesmo fuso horário da origem** identifica o fuso de cada evento nas listas e nos detalhes. Gráficos, intervalos e filtros agregados continuam em UTC nesse modo.
+3. Em **Confirmar configuração temporal**, confira a conversão e as mudanças de data. Em caso de horário ambíguo, escolha a primeira ocorrência, a segunda ou mantenha o registro fora das análises temporais. Para horários inexistentes, confirme a exclusão temporal ou volte para verificar o fuso de origem. O registro bruto permanece disponível.
+4. Use **Aplicar e iniciar análise** para liberar o relatório. Use **Cancelar importação** e confirme para descartar o processo atual e voltar ao caso anterior, se houver.
+
+Horários com offset explícito e valores de época reconhecidos já fornecem um instante UTC e seguem diretamente para a análise quando toda a coleta está nessa situação. Dados inválidos e datas incompletas, incluindo syslog sem ano, continuam disponíveis como registros sem instante UTC. A seção **Configuração temporal** na Visão geral apresenta as contagens, os fusos aplicados e o histórico. Use **Reconfigurar interpretação temporal** para rever o assistente. Uma mudança de origem confirmada recalcula os horários originais e limpa o intervalo e a sequência ativos. Uma mudança só de exibição atua no relatório atual.
+
+Ao reimportar os mesmos arquivos, na mesma ordem e no mesmo modo, o navegador pode preencher as escolhas anteriores. O armazenamento local guarda a configuração e o histórico vinculados ao identificador dos arquivos. Os arquivos e o relatório permanecem na sessão. [Detalhes da implementação temporal](assistente-temporal.md)
 
 | Formato | Conteúdo aceito |
 | --- | --- |
@@ -50,7 +63,7 @@ A navegação fica à esquerda em desktop e tablet e na barra inferior em telas 
 
 ### Explorar as demais abas
 
-1. A barra global controla o período, os hosts, o usuário e o IP nas seis abas. Arraste no minimapa para selecionar o intervalo, use Shift ao arrastar para movê-lo ou ajuste **Início** e **Fim** pelo teclado. **Fuso exibido** muda a apresentação das horas. Para atribuir o fuso de origem a horários sem zona, use **Reanalisar horários** na Visão geral. Registros RFC 3164 sem ano ficam disponíveis na lista de eventos quando o período inteiro está selecionado.
+1. A barra global controla o período, os hosts, o usuário e o IP nas seis abas. Arraste no minimapa para selecionar o intervalo, use Shift ao arrastar para movê-lo ou ajuste **Início** e **Fim** pelo teclado. **Fuso exibido** muda a apresentação das horas. Para revisar a origem, abra **Visão geral → Reconfigurar interpretação temporal**. Registros RFC 3164 sem ano ficam disponíveis na lista de eventos quando o período inteiro está selecionado.
 2. Na **Linha do tempo**, aproxime para abrir um evento individual. Use as setas do gráfico para mover o intervalo ou arraste o fundo de uma raia. As raias podem ser recolhidas e movidas pelos botões ao lado de seus nomes. **Ver dados da linha do tempo** abre a lista cronológica navegável por teclado.
 3. Abra um evento para consultar o registro bruto, o JSON normalizado, a referência ao arquivo e as relações por logon, PID/PPID ou IP. Use as setas no painel para navegar e **Esc** para fechá-lo. Ajuste a janela de IP em minutos de acordo com o recorte. Use **Fixar na narrativa** para adicionar uma anotação e **Exportar narrativa Markdown** para baixar os registros anotados com horário UTC.
 4. Em **Achados**, abra um indício e escolha **Ver sequência na linha do tempo**. A lista mostra em ordem cronológica as evidências do indício que pertencem ao recorte atual.

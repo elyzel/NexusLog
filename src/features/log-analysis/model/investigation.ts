@@ -18,6 +18,7 @@ export interface EventRow {
   time: number | null
   source: string | null
   host: string | null
+  timeZone?: string
   label: string
   lane: EventCategory
   flag?: 'clear' | 'restart'

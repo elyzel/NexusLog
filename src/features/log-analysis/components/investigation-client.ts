@@ -10,6 +10,7 @@ export function useWorkerClient(worker: Worker): QueryWorker {
   useEffect(() => {
     const requests = pending.current
     const receive = ({ data }: MessageEvent<InvestigationUpdate>) => {
+      if (!('kind' in data)) return
       const query = requests.get(data.token)
       if (!query) return
       requests.delete(data.token)
@@ -38,20 +39,24 @@ export function useWorkerClient(worker: Worker): QueryWorker {
   }, [worker])
 }
 
-export function useWorkerQuery<T extends QueryCommand>(request: QueryWorker, command: T | null) {
-  const [result, setResult] = useState<Reply<T> | null>(null)
+export function useWorkerQuery<T extends QueryCommand>(request: QueryWorker, command: T | null, refreshKey?: object) {
+  const [response, setResponse] = useState<{ result: Reply<T>; refreshKey?: object } | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [last, setLast] = useState<T | null>(null)
+  const [last, setLast] = useState<{ command: T; refreshKey?: object } | null>(null)
   useEffect(() => {
     if (!command) return
     let active = true
     setError(null)
     void request(command).then((reply) => {
-      if (active) { setResult(reply); setLast(command) }
+      if (active) { setResponse({ result: reply, refreshKey }); setLast({ command, refreshKey }) }
     }, (reason) => {
-      if (active) { setError(reason instanceof Error ? reason.message : 'Não foi possível consultar o caso.'); setLast(command) }
+      if (active) { setError(reason instanceof Error ? reason.message : 'Não foi possível consultar o caso.'); setLast({ command, refreshKey }) }
     })
     return () => { active = false }
-  }, [command, request])
-  return { result, error, loading: !!command && last !== command }
+  }, [command, request, refreshKey])
+  return {
+    result: response && response.refreshKey === refreshKey ? response.result : null,
+    error: last?.refreshKey === refreshKey ? error : null,
+    loading: !!command && (last?.command !== command || last.refreshKey !== refreshKey),
+  }
 }

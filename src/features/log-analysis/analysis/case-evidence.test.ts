@@ -4,7 +4,7 @@ import type { InvestigationRequest, InvestigationUpdate, Period } from '../model
 import { emptyFilters } from '../model/investigation'
 import type { LogEvent } from '../model/log'
 import { readCase } from '../workers/read-case'
-import { coverageWindow } from './coverage-quality'
+import { coverageWindow } from '../model/collection'
 import { createInvestigation } from './investigate'
 
 const fixture = new URL('../../../../fixtures/analysis/fase5-caso-inventario.zip', import.meta.url)

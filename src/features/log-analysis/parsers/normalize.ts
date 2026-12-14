@@ -34,6 +34,14 @@ function pick(fields: Fields, ...keys: string[]) {
   return null
 }
 
+function pickTimestamp(fields: Fields, ...keys: string[]) {
+  for (const key of keys) {
+    const value = fields.get(key)
+    if (text(value) !== null) return String(value)
+  }
+  return null
+}
+
 export function normalizeOs(value: string | null | undefined): EventOs | undefined {
   const name = value?.toLowerCase() ?? ''
   if (/\bwindows\b/.test(name)) return 'windows'
@@ -105,19 +113,19 @@ export function normalizeRecord(record: ParsedRecord, id: string, timeZone: stri
     ?? pick(indexFields(system.get('providerattributes')), 'name')
   const browserName = pick(fields, 'browser', 'browsername') ?? context.browser
   const encoding = context.epoch ?? browserEpoch(pick(fields, 'timestampencoding', 'timeencoding', 'epoch') ?? '')
-  const browserDate = pick(fields, 'visitdate', 'visittime', 'lastvisittime', 'lastvisitdate', 'prtime', 'downloadtime', 'downloadstarttime', 'starttime')
+  const browserDate = pickTimestamp(fields, 'visitdate', 'visittime', 'lastvisittime', 'lastvisitdate', 'prtime', 'downloadtime', 'downloadstarttime', 'starttime')
   const browserHint = browserEpoch(`${pick(fields, 'source') ?? ''} ${context.path ?? ''}`)
   const url = pick(fields, 'url', 'downloadurl', 'visiturl', 'taburl')
   const browser = browserName ?? (browserDate || url ? browserHint : undefined)
   const download = !!(browser && (pick(fields, 'downloadurl', 'downloadpath', 'targetpath', 'currentpath', 'downloadtime', 'downloadstarttime')
     || /^(?:file[-_ ]?)?download(?:ed)?$/i.test(pick(fields, 'action', 'type', 'eventaction') ?? '')))
-  const mainDate = pick(fields, 'timestamp', 'timecreatedutc', 'datetime', 'dateandtime', 'timecreated', 'eventtime', 'timegenerated', 'datetimelog', 'horario', 'date', 'datahora', 'dataehora', 'time')
-    ?? pick(created, 'systemtime') ?? pick(indexFields(created.get('attributes')), 'systemtime')
-    ?? pick(indexFields(system.get('timecreatedattributes')), 'systemtime') ?? record.fallbackTimestamp ?? null
-  const journalDate = pick(fields, 'realtimetimestamp', 'sourcerealtimetimestamp')
+  const mainDate = pickTimestamp(fields, 'timestamp', 'timecreatedutc', 'datetime', 'dateandtime', 'timecreated', 'eventtime', 'timegenerated', 'datetimelog', 'horario', 'date', 'datahora', 'dataehora', 'time')
+    ?? pickTimestamp(created, 'systemtime') ?? pickTimestamp(indexFields(created.get('attributes')), 'systemtime')
+    ?? pickTimestamp(indexFields(system.get('timecreatedattributes')), 'systemtime') ?? record.fallbackTimestamp ?? null
+  const journalDate = pickTimestamp(fields, 'realtimetimestamp', 'sourcerealtimetimestamp')
   const date = mainDate ?? browserDate ?? journalDate
-  const unixTimestamp = mainDate && /^(?:\d{10}|\d{13})$/.test(mainDate)
-  const journalOrPrtime = !mainDate && (date === journalDate && !!journalDate || date === pick(fields, 'prtime') && !!date)
+  const unixTimestamp = mainDate && /^(?:\d{10}|\d{13})$/.test(mainDate.trim())
+  const journalOrPrtime = !mainDate && (date === journalDate && !!journalDate || date === pickTimestamp(fields, 'prtime') && !!date)
   const epoch = encoding ?? (unixTimestamp ? undefined
     : browserEpoch(browser ?? '') ?? browserHint ?? (journalOrPrtime ? 'firefox' : undefined))
 
@@ -192,6 +200,9 @@ export function normalizeRecord(record: ParsedRecord, id: string, timeZone: stri
       id, timestamp: time.timestamp, source, eventId, user, ip, host, message, raw: record.raw,
       ...(providerName ? { provider: providerName } : {}),
       tsUtc: time.timestamp, tsOriginal: date, tzAssumed: time.tzAssumed, precision: time.precision,
+      timeStatus: time.status,
+      ...(time.zone ? time.local ? { timeZoneApplied: time.zone } : { timeZoneOriginal: time.zone } : {}),
+      ...(time.offset ? { timeOffset: time.offset } : {}),
       rawRef: { ...(context.path ? { path: context.path } : {}), row: context.row ?? Number(id) },
       ...(os ? { os } : {}),
       ...(recordId ? { recordId } : {}),

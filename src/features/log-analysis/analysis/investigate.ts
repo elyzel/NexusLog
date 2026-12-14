@@ -25,6 +25,7 @@ function rowFor(event: LogEvent): EventRow {
   const message = event.message?.replace(/\s+/g, ' ').slice(0, 105)
   return {
     id: event.id, timestamp: event.timestamp, time, host: event.host, source: event.source, lane, flag,
+    timeZone: event.timeZoneApplied ?? event.timeZoneOriginal,
     label: event.action ? event.action.replaceAll('-', ' ') : message || (event.eventId ? `Evento ${event.eventId}` : 'Registro de log'),
   }
 }
@@ -39,7 +40,7 @@ function range(report: AnalysisReport): Period | null {
   return [first, Math.max(first + 1, Date.parse(report.end))]
 }
 
-function observedSources(events: LogEvent[]): CollectionStatus[] {
+export function observedSources(events: LogEvent[]): CollectionStatus[] {
   const sources = new Map<string, CollectionStatus>()
   for (const event of events) {
     const source = event.source ?? event.rawRef?.path ?? 'Fonte desconhecida'
