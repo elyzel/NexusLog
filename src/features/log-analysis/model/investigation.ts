@@ -1,7 +1,7 @@
 import type { CollectionStatus } from './collection'
 import type { AnalysisReport, EventCategory, LogEvent } from './log'
 import type { HeatInterval, HeatRow, TriageSummary } from './triage'
-import type { CasePage, CoverageQuality, EntityHistory, EntityKind, EntityRef, EntitySummary, InventoryKind, InventoryPage, InventorySort } from './case-evidence'
+import type { BrowsingFilter, BrowsingPage, CasePage, CoverageQuality, EntityHistory, EntityKind, EntityRef, EntitySummary, InventoryKind, InventoryPage, InventorySort } from './case-evidence'
 
 export type Period = readonly [number, number]
 export interface CaseFilters { period: Period | null; hosts: string[]; user: string; ip: string; tactic?: string; entity?: EntityRef }
@@ -61,6 +61,7 @@ export type QueryCommand =
   | { kind: 'view'; filters: CaseFilters; sequence: number | null }
   | { kind: 'rows'; viewId: number; offset: number; limit: number }
   | { kind: 'inventory'; viewId: number; offset: number; limit: number; type: InventoryKind | ''; search: string; sort: InventorySort }
+  | { kind: 'browsing'; viewId: number; offset: number; limit: number; type: BrowsingFilter; search: string; browser: string }
   | { kind: 'entities'; viewId: number; offset: number; limit: number; type: EntityKind; search: string }
   | { kind: 'entity'; viewId: number; offset: number; limit: number; relationOffset: number; entity: EntityRef }
   | { kind: 'quality'; viewId: number }
@@ -72,6 +73,7 @@ export type InvestigationUpdate =
   | { kind: 'view'; token: number; view: CaseView }
   | { kind: 'rows'; token: number; viewId: number; offset: number; rows: EventRow[] }
   | { kind: 'inventory'; token: number; viewId: number; page: InventoryPage | null }
+  | { kind: 'browsing'; token: number; viewId: number; page: BrowsingPage | null }
   | { kind: 'entities'; token: number; viewId: number; page: CasePage<EntitySummary> | null }
   | { kind: 'entity'; token: number; viewId: number; offset: number; relationOffset: number; history: EntityHistory | null }
   | { kind: 'quality'; token: number; viewId: number; quality: CoverageQuality | null }

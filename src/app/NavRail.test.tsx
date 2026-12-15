@@ -2,8 +2,10 @@
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { collectEvents, summarizeEvents, textReader } from '../features/log-analysis/analysis/analyze'
+import { createInvestigation } from '../features/log-analysis/analysis/investigate'
 import { InvestigationWorkspace } from '../features/log-analysis/components/InvestigationWorkspace'
-import type { InvestigationRequest } from '../features/log-analysis/model/investigation'
+import type { InvestigationInfo, InvestigationRequest } from '../features/log-analysis/model/investigation'
 import type { AnalysisReport, Finding } from '../features/log-analysis/model/log'
 
 const start = '2026-11-26T12:00:00Z'
@@ -23,15 +25,31 @@ class WorkerStub extends EventTarget {
   postMessage = vi.fn<(request: InvestigationRequest) => void>()
 }
 
-function showReport({ findings = [finding], mobile = false }: { findings?: Finding[]; mobile?: boolean } = {}) {
+function showReport({ findings = [finding], mobile = false, browsing = false }: { findings?: Finding[]; mobile?: boolean; browsing?: boolean } = {}) {
   vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({
     matches: mobile, addEventListener: vi.fn(), removeEventListener: vi.fn(),
   }))
   const worker = new WorkerStub()
   const onImport = vi.fn()
+  let currentReport = { ...report, findings }
+  let info: InvestigationInfo = { period, hosts: ['host-demo'], sources: [] }
+  if (browsing) {
+    const { read } = textReader(JSON.stringify([
+      { Browser: 'Chrome', TimeCreatedUtc: start, Url: 'https://docs.example/guide', Title: 'Guia fictício', Host: 'host-demo' },
+      { Browser: 'Firefox', TimeCreatedUtc: end, Url: 'https://downloads.example/file', FinalUrl: 'https://cdn.example/final',
+        DownloadId: 10, Target: 'C:\\Downloads\\manual.pdf', Host: 'host-demo' },
+    ]), 'json')
+    const batch = collectEvents(read, null, {})
+    currentReport = summarizeEvents(batch)
+    const investigation = createInvestigation(batch.events, currentReport)
+    info = investigation.info
+    worker.postMessage.mockImplementation((request) => {
+      queueMicrotask(() => worker.dispatchEvent(new MessageEvent('message', { data: investigation.respond(request) })))
+    })
+  }
   render(<InvestigationWorkspace worker={worker as unknown as Worker} pins={{ current: {} }}
-    file={{ name: 'relatorio.csv', size: 120, format: 'csv' }} report={{ ...report, findings }} timeZone={null}
-    info={{ period, hosts: ['host-demo'], sources: [] }} onTimeZone={vi.fn()} onImportAnother={onImport} />)
+    file={{ name: 'relatorio.csv', size: 120, format: 'csv' }} report={currentReport} timeZone={null}
+    info={info} onTimeZone={vi.fn()} onImportAnother={onImport} />)
   return { worker, onImport }
 }
 
@@ -48,10 +66,10 @@ describe('navegação do relatório', () => {
     vi.unstubAllGlobals()
   })
 
-  it('renderiza as seis abas, o indicador e as ações de navegação', () => {
+  it('renderiza as seções, o indicador e as ações de navegação', () => {
     const { onImport } = showReport()
     expect(rail().getAllByRole('tab').map((item) => item.getAttribute('aria-label') ?? item.textContent)).toEqual([
-      'Visão geral', 'Linha do tempo', 'Entidades', 'Achados, 1 indício', 'Inventário', 'Cobertura',
+      'Visão geral', 'Linha do tempo', 'Navegação', 'Entidades', 'Achados, 1 indício', 'Inventário', 'Cobertura',
     ])
     expect(tab('Visão geral').getAttribute('aria-selected')).toBe('true')
     expect(tab('Entidades').tabIndex).toBe(-1)
@@ -60,6 +78,31 @@ describe('navegação do relatório', () => {
     fireEvent.click(rail().getByRole('button', { name: 'Importar outro arquivo' }))
     expect(onImport).toHaveBeenCalledOnce()
     expect(within(screen.getByRole('region', { name: 'Filtros globais do caso' })).queryByRole('tablist')).toBeNull()
+  })
+
+  it('filtra visitas e downloads e abre o registro original na Linha do tempo', async () => {
+    window.history.replaceState(null, '', '#navegacao')
+    showReport({ browsing: true })
+    const section = within(screen.getByRole('tabpanel', { name: 'Navegação' }))
+    expect(await section.findByText('manual.pdf')).toBeTruthy()
+    expect(section.getByRole('button', { name: 'Todos' }).getAttribute('aria-pressed')).toBe('true')
+    expect(section.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      expect.stringContaining('manual.pdf'), expect.stringContaining('Guia fictício'),
+    ])
+    fireEvent.click(section.getByRole('button', { name: 'Visitas' }))
+    expect(await section.findByText('Guia fictício')).toBeTruthy()
+    expect(section.queryByText('manual.pdf')).toBeNull()
+    fireEvent.click(section.getByRole('button', { name: 'Downloads' }))
+    const search = section.getByRole('searchbox', { name: 'Buscar por domínio ou URL' })
+    const browser = section.getByRole('combobox', { name: 'Navegador' })
+    fireEvent.change(browser, { target: { value: 'Chrome' } })
+    expect(await section.findByText('Nenhuma visita ou download corresponde aos filtros.')).toBeTruthy()
+    fireEvent.change(browser, { target: { value: 'Firefox' } })
+    fireEvent.change(search, { target: { value: 'CDN.EXAMPLE' } })
+    expect(await section.findByText('manual.pdf')).toBeTruthy()
+    fireEvent.click(section.getByRole('button', { name: 'Abrir registro 2 na Linha do tempo' }))
+    expect(await screen.findByRole('tabpanel', { name: 'Linha do tempo' })).toBeTruthy()
+    expect(await screen.findByRole('dialog', { name: 'Registro 2' })).toBeTruthy()
   })
 
   it('oculta o badge sem indícios e anuncia a aba selecionada pelo hash', () => {

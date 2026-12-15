@@ -23,6 +23,16 @@ export interface EventProcess {
   hash?: string
 }
 
+export interface BrowserActivity {
+  browser?: string
+  url?: string
+  finalUrl?: string
+  title?: string
+  target?: string
+  fileName?: string
+  download: boolean
+}
+
 export interface LogEvent {
   id: string
   timestamp: string | null
@@ -62,7 +72,7 @@ export interface LogEvent {
   localGroup?: { name?: string; sid?: string }
   resourceName?: string
   rdpSession?: boolean
-  browserActivity?: { url?: string; download: boolean }
+  browserActivity?: BrowserActivity
   confidence?: 'low' | 'medium' | 'high'
 }
 

@@ -5,7 +5,7 @@ import { emptyFilters, laneOrder, type CaseFilters, type InvestigationInfo, type
 import { displayTimeZone } from '../model/temporal'
 import type { EventCategory, Finding } from '../model/log'
 import type { EntityRef } from '../model/case-evidence'
-import { EntitiesTab, InventoryTab, QualityTab } from './CaseEvidenceTabs'
+import { BrowsingTab, EntitiesTab, InventoryTab, QualityTab } from './CaseEvidenceTabs'
 import { AnalysisSummary, ReportHeader, RulesOverview, type ReportProps } from './AnalysisResults'
 import { CollectionOverview } from './CollectionOverview'
 import { CaseTimeSummary } from './CaseTimeSummary'
@@ -126,6 +126,13 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
     goToSection('linha-do-tempo')
   }
 
+  function openBrowsingEvent(id: string) {
+    setSequence(null)
+    openReportSection('linha-do-tempo')
+    openEvent(id)
+    lastFocus.current = document.getElementById(reportTabId('linha-do-tempo'))
+  }
+
   function changePin(note?: string) {
     if (!detail) return
     const id = detail.row.id
@@ -200,6 +207,8 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
       {loading && <p role="status" className="sr-only">Atualizando recorte…</p>}
       {reportSections.map(({ id }) => <div key={id} role="tabpanel" id={reportPanelId(id)} aria-labelledby={reportTabId(id)}
         hidden={id !== tab} className="min-w-0 space-y-4" tabIndex={0}>
+        {id === 'navegacao' && viewId !== undefined && <BrowsingTab active={id === tab} request={request}
+          viewId={viewId} zone={zone} onEvent={openBrowsingEvent} />}
         {id === tab && (view && viewId !== undefined ? <>
           {id === 'visao-geral' && <>
             <TriageOverview view={view} viewId={viewId} report={report} sources={allSources} zone={zone} request={request}

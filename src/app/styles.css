@@ -176,8 +176,8 @@
 
   .report-rail__tabs {
     display: grid;
-    grid-template-columns: repeat(6, minmax(44px, 1fr));
-    min-width: 264px;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(44px, 1fr);
     gap: 0;
   }
 
@@ -329,6 +329,12 @@
 
 .secondary-button:hover {
   background: #283d54;
+}
+
+.browsing-filter[aria-pressed="true"] {
+  border-color: #5eead4;
+  background: #134e4a;
+  color: #ccfbf1;
 }
 
 button:focus-visible {

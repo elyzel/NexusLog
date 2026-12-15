@@ -1,7 +1,20 @@
 import type { SnapshotItem } from './collection'
 import type { EventRow } from './investigation'
+import type { BrowserActivity } from './log'
 
 export interface CasePage<T> { total: number; items: T[] }
+
+export type BrowsingFilter = 'all' | 'visit' | 'download'
+export interface BrowsingRow extends BrowserActivity {
+  id: string
+  host: string | null
+  timestamp: string | null
+  timeZone?: string
+  domain?: string
+}
+export interface BrowsingPage extends CasePage<BrowsingRow> {
+  browsers: string[]
+}
 
 export type EntityKind = 'user' | 'ip' | 'host' | 'process'
 export interface EntityRef { kind: EntityKind; key: string; label: string }

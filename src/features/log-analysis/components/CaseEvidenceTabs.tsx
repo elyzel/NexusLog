@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useState } from 'react'
-import { inventoryKinds, type EntityKind, type EntityRef, type InventoryKind, type InventorySort } from '../model/case-evidence'
+import { inventoryKinds, type BrowsingFilter, type EntityKind, type EntityRef, type InventoryKind, type InventorySort } from '../model/case-evidence'
 import { categories } from '../model/investigation'
 import { useWorkerQuery, type QueryWorker } from './investigation-client'
 import { formatEventTime, formatTime, numbers } from './report-format'
@@ -27,6 +27,68 @@ function QueryState({ loading, error, empty }: { loading: boolean; error: string
   if (error) return <p role="alert" className="mt-3 text-sm text-rose-200">{error}</p>
   if (loading) return <p role="status" className="mt-3 text-sm text-slate-300">Consultando registros…</p>
   return empty ? <p className="mt-3 text-sm text-slate-300">{empty}</p> : null
+}
+
+const browsingTypes = { all: 'Todos', visit: 'Visitas', download: 'Downloads' } satisfies Record<BrowsingFilter, string>
+
+export function BrowsingTab({ request, viewId, zone, active, onEvent }: EvidenceProps & { active: boolean }) {
+  const [type, setType] = useState<BrowsingFilter>('all')
+  const [browser, setBrowser] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState({ viewId, offset: 0 })
+  const deferred = useDeferredValue(search)
+  const offset = page.viewId === viewId && deferred === search ? page.offset : 0
+  const onPage = (offset: number) => setPage({ viewId, offset })
+  const command = useMemo(() => active ? ({ kind: 'browsing', viewId, offset, limit: pageSize, type, browser, search: deferred }) as const : null,
+    [active, viewId, offset, type, browser, deferred])
+  const { result, error, loading } = useWorkerQuery(request, command)
+  const current = result?.viewId === viewId ? result.page : null
+  const data = loading ? null : current
+  const browsers = current?.browsers ?? []
+
+  return <section className={card} aria-labelledby="browsing-title">
+    <h2 id="browsing-title" className="text-lg font-semibold text-white">Navegação</h2>
+    <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Tipo de registro de navegação">
+      {(Object.keys(browsingTypes) as BrowsingFilter[]).map((option) => <button key={option} type="button" aria-pressed={type === option}
+        className="secondary-button browsing-filter"
+        onClick={() => { setType(option); onPage(0) }}>{browsingTypes[option]}</button>)}
+    </div>
+    <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,16rem)]">
+      <label className="text-xs text-slate-200">Buscar por domínio ou URL
+        <input type="search" className="report-field mt-1" value={search} onChange={(event) => { setSearch(event.target.value); onPage(0) }} />
+      </label>
+      <label className="text-xs text-slate-200">Navegador
+        <select className="report-field mt-1" value={browser} onChange={(event) => { setBrowser(event.target.value); onPage(0) }}>
+          <option value="">Todos os navegadores</option>
+          {browser && !browsers.includes(browser) && <option value={browser}>{browser}</option>}
+          {browsers.map((name) => <option key={name}>{name}</option>)}
+        </select>
+      </label>
+    </div>
+    <QueryState error={error} loading={loading} empty={data?.total === 0
+      ? 'Nenhuma visita ou download corresponde aos filtros.' : undefined} />
+    {!!data?.items.length && <>
+      <p className="mt-3 text-sm text-slate-300" aria-live="polite">{numbers.format(data.total)} {data.total === 1 ? 'registro' : 'registros'}</p>
+      <ul className="mt-3 divide-y divide-slate-700 rounded-lg border border-slate-700">
+        {data.items.map((row) => <li key={row.id} className="grid items-start gap-3 p-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
+          <div className="text-xs text-slate-300">
+            <p className="font-semibold text-teal-200">{row.download ? 'Download' : 'Visita'}</p>
+            <p>{formatEventTime(row.timestamp, zone, row.timeZone)}</p>
+            <p>{row.browser ?? 'Navegador desconhecido'}{row.host && ` · ${row.host}`}</p>
+          </div>
+          <div className="min-w-0 space-y-1 text-sm [overflow-wrap:anywhere]">
+            <p className="font-semibold text-white">{(row.download ? row.fileName : row.title) ?? row.domain ?? (row.download ? 'Arquivo sem nome' : 'Página sem título')}</p>
+            {(row.url || row.finalUrl) && <p className="text-slate-200">{row.url ?? row.finalUrl}</p>}
+            {row.url && row.finalUrl && row.finalUrl !== row.url && <p className="text-xs text-slate-300">URL final · {row.finalUrl}</p>}
+            {row.target && <p className="text-xs text-slate-300">Destino · {row.target}</p>}
+          </div>
+          <button type="button" className="secondary-button justify-self-start" aria-label={`Abrir registro ${row.id} na Linha do tempo`}
+            onClick={() => onEvent(row.id)}>Ver na Linha do tempo</button>
+        </li>)}
+      </ul>
+      <Pagination label="Paginação da navegação" offset={offset} total={data.total} onPage={onPage} />
+    </>}
+  </section>
 }
 
 export function InventoryTab({ request, viewId, zone, onEvent }: EvidenceProps) {

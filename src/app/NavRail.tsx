@@ -1,9 +1,10 @@
-import { Activity, Layers, LayoutGrid, Search, Target, Upload, Users, type LucideIcon } from 'lucide-react'
+import { Activity, Globe, Layers, LayoutGrid, Search, Target, Upload, Users, type LucideIcon } from 'lucide-react'
 import { useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 
 export const reportSections = [
   { id: 'visao-geral', label: 'Visão geral', icon: LayoutGrid },
   { id: 'linha-do-tempo', label: 'Linha do tempo', icon: Activity },
+  { id: 'navegacao', label: 'Navegação', icon: Globe },
   { id: 'entidades', label: 'Entidades', icon: Users },
   { id: 'achados', label: 'Achados', icon: Search, badge: true },
   { id: 'inventario', label: 'Inventário', icon: Layers },

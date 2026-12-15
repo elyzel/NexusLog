@@ -1,6 +1,7 @@
 import type { CollectionStatus } from '../model/collection'
 import type { CaseFilters, CaseView, EventRow, FindingMarker, InvestigationRequest, InvestigationUpdate, Period } from '../model/investigation'
 import type { AnalysisReport, EventCategory, LogEvent } from '../model/log'
+import { buildBrowsingList } from './browsing'
 import { buildQuality } from './coverage-quality'
 import { createTimeline } from './dashboard'
 import { eventEntities, indexEntities } from './entities'
@@ -90,10 +91,12 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
   let currentFilters: CaseFilters
   let entityIndex: ReturnType<typeof indexEntities> | undefined
   let inventoryIndex: ReturnType<typeof buildInventory> | undefined
+  let browsingList: ReturnType<typeof buildBrowsingList> | undefined
 
   function query(filters: CaseFilters, sequence: number | null): CaseView {
     currentFilters = filters
     entityIndex = inventoryIndex = undefined
+    browsingList = undefined
     const hosts = new Set(filters.hosts.map(normalize))
     const user = normalize(filters.user)
     const ip = normalize(filters.ip)
@@ -256,6 +259,12 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
       if (active && currentFilters) inventoryIndex ??= buildInventory(report.collection?.snapshots ?? [], indexed, selection, currentFilters, info.period)
       return { kind, token, viewId: request.viewId, page: active && inventoryIndex
         ? inventoryIndex.list(request.type, request.search, request.sort, offset, end) : null }
+    }
+    if (kind === 'browsing') {
+      if (!active) return { kind, token, viewId: request.viewId, page: null }
+      browsingList ??= buildBrowsingList(selection)
+      return { kind, token, viewId: request.viewId,
+        page: browsingList(request.type, request.browser, request.search, offset, end) }
     }
     if (kind === 'entities' || kind === 'entity') {
       if (active && currentFilters) entityIndex ??= indexEntities(selection)

@@ -118,7 +118,7 @@ export function normalizeRecord(record: ParsedRecord, id: string, timeZone: stri
   const url = pick(fields, 'url', 'downloadurl', 'visiturl', 'taburl')
   const browser = browserName ?? (browserDate || url ? browserHint : undefined)
   const download = !!(browser && (/(?:^|\/)browser-downloads\.(?:csv|json)$/i.test(context.path ?? '')
-    || pick(fields, 'downloadurl', 'downloadpath', 'targetpath', 'currentpath', 'downloadtime', 'downloadstarttime')
+    || pick(fields, 'downloadid', 'downloadurl', 'downloadpath', 'targetpath', 'currentpath', 'downloadtime', 'downloadstarttime')
     || /^(?:file[-_ ]?)?download(?:ed)?$/i.test(pick(fields, 'action', 'type', 'eventaction') ?? '')))
   const mainDate = pickTimestamp(fields, 'timestamp', 'timecreatedutc', 'datetime', 'dateandtime', 'timecreated', 'eventtime', 'timegenerated', 'datetimelog', 'horario', 'date', 'datahora', 'dataehora', 'time')
     ?? pickTimestamp(created, 'systemtime') ?? pickTimestamp(indexFields(created.get('attributes')), 'systemtime')
@@ -218,7 +218,14 @@ export function normalizeRecord(record: ParsedRecord, id: string, timeZone: stri
       ...(resourceName ? { resourceName } : {}),
       ...(sessionName && /^rdp(?:-tcp)?(?:#\d+)?$/i.test(sessionName) ? { rdpSession: true } : {}),
       ...(groupName || groupSid ? { localGroup: { name: groupName ?? undefined, sid: groupSid ?? undefined } } : {}),
-      ...(browser ? { browserActivity: { url: url ?? undefined, download } } : {}),
+      ...(browser ? { browserActivity: {
+        browser: browserName ?? (browser === 'firefox' ? 'Firefox' : 'Família Chromium'),
+        url: url ?? undefined, finalUrl: pick(fields, 'finalurl') ?? undefined,
+        title: pick(fields, 'title', 'pagetitle') ?? undefined,
+        target: download ? pick(fields, 'target', 'targetpath', 'currentpath', 'downloadpath', 'destinationpath') ?? undefined : undefined,
+        fileName: download ? pick(fields, 'filename', 'downloadfilename') ?? undefined : undefined,
+        download,
+      } } : {}),
       ...(classification ? { confidence: classification.confidence } : {}),
       ...(actorUser || actorDomain || actorSid || actorLogon || logonType !== undefined ? { actor: {
         user: actorUser ?? undefined, domain: actorDomain ?? undefined, sid: actorSid ?? undefined,
