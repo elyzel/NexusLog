@@ -1,4 +1,4 @@
-import type { CollectionState, CollectionStatus } from '../model/collection'
+import type { CaseIdentification, CollectionState, CollectionStatus } from '../model/collection'
 import type { EventOs } from '../model/log'
 import { casePath } from './case-zip'
 import { parseCsv } from './csv'
@@ -6,21 +6,22 @@ import { fold, normalizeOs } from './normalize'
 import { LogImportError } from './records'
 import { parseTimestamp, type BrowserEpoch } from './timestamp'
 
-export type ManifestSource = Partial<CollectionStatus> & { kind?: string; browser?: string; epoch?: BrowserEpoch; path?: string }
+export type ManifestSource = Partial<CollectionStatus> & { kind?: string; browser?: string; epoch?: BrowserEpoch; retention?: boolean }
 export interface CaseManifest {
   host?: string
   os?: EventOs
   collectedAt: string | null
   sources: ManifestSource[]
+  manifest?: CaseIdentification
 }
 
 const states: Readonly<Record<string, CollectionState>> = {
-  ok: 'ok', success: 'ok', completed: 'ok', sucesso: 'ok',
-  partial: 'partial', incomplete: 'partial', warning: 'partial', parcial: 'partial',
+  ok: 'ok', success: 'ok', completed: 'ok', sucesso: 'ok', concluido: 'ok',
+  partial: 'partial', incomplete: 'partial', warning: 'partial', parcial: 'partial', atencao: 'partial', cancelado: 'partial',
   empty: 'empty', norecords: 'empty', noevents: 'empty', vazio: 'empty',
   denied: 'denied', accessdenied: 'denied', permissiondenied: 'denied', negado: 'denied',
-  absent: 'absent', missing: 'absent', notfound: 'absent', notcollected: 'absent', ausente: 'absent',
-  error: 'error', failed: 'error', failure: 'error', erro: 'error',
+  absent: 'absent', missing: 'absent', notfound: 'absent', notcollected: 'absent', ausente: 'absent', ignorado: 'absent',
+  error: 'error', failed: 'error', failure: 'error', erro: 'error', falhou: 'error',
 }
 
 function object(value: unknown): Record<string, unknown> | undefined {
@@ -89,6 +90,56 @@ function sourcesFrom(value: unknown): ManifestSource[] {
   })
 }
 
+function harvestStep(value: unknown): ManifestSource[] {
+  const { map, pick } = fields(value)
+  const phase = pick('phase')
+  const source = pick('source')
+  const detail = pick('detail')
+  let outcome = status(pick('status'))
+  if (!phase || !source || !outcome) return []
+  if (outcome === 'error' && /acesso negado|access (?:is )?denied|permission denied|E_ACCESSDENIED|unauthorizedaccess/i.test(detail ?? '')) outcome = 'denied'
+  const stage = key(phase)
+  const files = map.get('files')
+  const inventory = stage === 'volateis' || stage === 'credenciais'
+  const paths = Array.isArray(files) ? files.flatMap((file) => {
+    const path = typeof file === 'string' ? casePath(file) : undefined
+    return path && /^(?:01_volatile\/[^/]+\.json|02_events\/(?:events|browser-history|browser-downloads)\.(?:json|csv)|02_events\/browser-context\.json)$/i.test(path) ? [path] : []
+  }) : []
+  if (stage === 'volateis' && !paths.length) {
+    const path = casePath(`01_volatile/${source}.json`)
+    if (path && !/[\\/]/.test(source)) paths.push(path)
+  }
+  const recordCount = /^\d+(?=\s+(?:evento|item|visita|download))/i.exec(detail ?? '')?.[0]
+  const row = {
+    source: stage === 'eventos' || inventory || paths.length ? source : `${phase} / ${source}`,
+    status: outcome, message: detail, recordCount: recordCount === undefined ? undefined : Number(recordCount),
+    ...(inventory ? { inventory: true } : {}),
+  }
+  if (paths.length) return paths.map((path) => ({ ...row, path }))
+  if (stage === 'eventos' && source !== 'Auditoria de troca de senha' || outcome === 'denied' || outcome === 'error' || outcome === 'partial') return [row]
+  return []
+}
+
+export function parseHarvestCoverage(text: string): ManifestSource[] {
+  let data: unknown
+  try { data = JSON.parse(text) } catch { throw new LogImportError('A cobertura de canais contém JSON inválido.') }
+  if (!Array.isArray(data)) throw new LogImportError('A cobertura de canais deve conter uma lista.')
+  return data.flatMap((value) => {
+    const { map, pick } = fields(value)
+    const source = pick('channel')
+    if (!source) return []
+    const error = pick('error')
+    const enabled = map.get('enabled')
+    const oldest = timestamp(pick('oldesteventutc'))
+    const message = [error, enabled === false ? 'Canal desabilitado.' : undefined,
+      oldest ? `Evento mais antigo disponível no canal: ${oldest}.` : undefined,
+      map.get('oldestafterrequestedstart') === true ? 'A retenção observada começa após o início solicitado.' : undefined,
+    ].filter(Boolean).join(' ')
+    if (!message) return []
+    return [{ source, message, retention: true, status: error ? 'partial' : enabled === false ? 'absent' : undefined }]
+  })
+}
+
 export function parseManifest(text: string, format: 'json' | 'csv'): CaseManifest {
   if (format === 'csv') {
     const sources: ManifestSource[] = []
@@ -107,6 +158,18 @@ export function parseManifest(text: string, format: 'json' | 'csv'): CaseManifes
   if (Array.isArray(data)) return { collectedAt: null, sources: sourcesFrom(data) }
   if (!object(data)) throw new LogImportError('O manifesto deve conter um objeto ou uma lista de fontes.')
   const { map, pick } = fields(data)
+  const id = pick('caseid')
+  const steps = map.get('steps')
+  const platform = normalizeOs(pick('platform'))
+  if (id && platform && Array.isArray(steps)) {
+    return {
+      host: pick('host'), os: platform,
+      collectedAt: timestamp(pick('endedutc')) ?? timestamp(pick('startedutc')) ?? null,
+      manifest: { id, name: pick('casename'), status: pick('status'),
+        requestedStart: timestamp(pick('requestedstartutc')), requestedEnd: timestamp(pick('requestedendutc')) },
+      sources: steps.flatMap(harvestStep),
+    }
+  }
   const sources = ['sources', 'files', 'entries', 'collections', 'artifacts', 'outputs', 'collectionstatus']
     .flatMap((name) => sourcesFrom(map.get(name)))
   const ownSource = sourceFrom(data)

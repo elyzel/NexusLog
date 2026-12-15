@@ -72,10 +72,12 @@ export function InventoryTab({ request, viewId, zone, onEvent }: EvidenceProps) 
           <th scope="col" className="p-3">Item e tipo</th><th scope="col" className="p-3">Host e datas</th><th scope="col" className="p-3">Indicadores</th>
         </tr></thead>
         <tbody className="divide-y divide-slate-700">
-          {data.items.map(({ item, kind, name, signals }, index) => <tr key={offset + index} className="align-top">
+          {data.items.map(({ item, kind, name, version, signals }, index) => <tr key={offset + index} className="align-top">
             <th scope="row" className="max-w-64 p-3 font-medium break-words text-white">
               <details>
-                <summary className="cursor-pointer text-teal-200 [overflow-wrap:anywhere]">{name}</summary>
+                <summary className="cursor-pointer text-teal-200 [overflow-wrap:anywhere]">
+                  {name}{version && <span className="font-normal text-slate-300"> · versão {version}</span>}
+                </summary>
                 {item.rawRef && <p className="mt-1 text-xs font-normal text-slate-300">{item.rawRef.path} · registro {item.rawRef.row}</p>}
                 <pre tabIndex={0} className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] text-xs font-normal text-slate-200">{JSON.stringify(item.fields, null, 2)}</pre>
               </details>

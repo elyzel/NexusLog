@@ -1,9 +1,15 @@
 import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { crc32 } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
+import { summarizeEvents } from '../analysis/analyze'
+import { createInvestigation } from '../analysis/investigate'
 import type { ImportUpdate } from '../model/import'
+import { emptyFilters } from '../model/investigation'
 import { readZipDirectory, readZipEntry } from '../parsers/case-zip'
 import { importLimits } from '../rules/config'
 import { checkFile } from './check-file'
+import { loadCase } from './read-case'
 
 const fixturePath = new URL('../../../../fixtures/analysis/fase1-caso-ficticio.zip', import.meta.url)
 
@@ -15,6 +21,82 @@ async function importCase(file: File) {
   const updates: ImportUpdate[] = []
   await checkFile({ file, timeZone: null }, (update) => updates.push(update))
   return { updates, result: updates.at(-1) }
+}
+
+function storedZip(files: ReadonlyMap<string, string>) {
+  const records: Uint8Array<ArrayBuffer>[] = []
+  const index: Buffer<ArrayBuffer>[] = []
+  let offset = 0
+  for (const [path, contents] of files) {
+    const name = Buffer.from('Caso/' + path)
+    const data = Buffer.from(contents)
+    const crc = crc32(data)
+    const record = Buffer.alloc(30)
+    record.writeUInt32LE(0x04034b50, 0)
+    record.writeUInt16LE(20, 4)
+    record.writeUInt32LE(crc, 14)
+    record.writeUInt32LE(data.length, 18)
+    record.writeUInt32LE(data.length, 22)
+    record.writeUInt16LE(name.length, 26)
+    records.push(record, name, data)
+    const header = Buffer.alloc(46)
+    header.writeUInt32LE(0x02014b50, 0)
+    header.writeUInt16LE(20, 6)
+    header.writeUInt32LE(crc, 16)
+    header.writeUInt32LE(data.length, 20)
+    header.writeUInt32LE(data.length, 24)
+    header.writeUInt16LE(name.length, 28)
+    header.writeUInt32LE(offset, 42)
+    index.push(header, name)
+    offset += record.length + name.length + data.length
+  }
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0)
+  end.writeUInt16LE(files.size, 8)
+  end.writeUInt16LE(files.size, 10)
+  end.writeUInt32LE(index.reduce((sum, part) => sum + part.length, 0), 12)
+  end.writeUInt32LE(offset, 16)
+  return new File([...records, ...index, end], 'caso.zip')
+}
+
+const sumsPath = '00_manifest/SHA256SUMS.txt'
+const rawPath = '03_raw/artifacts/aquisição.evtx'
+
+function harvestFiles() {
+  const failed = { TimeCreatedUtc: '2026-11-23T12:01:00Z', Platform: 'Ubuntu', LogName: 'Authentication',
+    ProviderName: 'sshd', MachineName: 'srv-demo', Message: 'Failed password for demo from 192.0.2.20 port 3030 ssh2' }
+  const events = [failed, failed, failed,
+    { ...failed, TimeCreatedUtc: '2026-11-23T12:02:00Z', Message: 'Accepted password for demo from 192.0.2.20 port 3030 ssh2' }]
+  const csv = [Object.keys(failed).join(';'), ...events.map((event) => Object.values(event).join(';'))].join('\r\n')
+  return new Map([
+    ['00_manifest/case.json', JSON.stringify({ CaseId: 'INC-1', CaseName: 'Caso SSH', Platform: 'Ubuntu', OS: 'Unix',
+      Host: 'srv-demo', Status: 'Parcial', StartedUtc: '2026-11-23T13:00:00Z', EndedUtc: '2026-11-23T13:01:00Z',
+      RequestedStartUtc: '2026-11-23T12:00:00Z', RequestedEndUtc: '2026-11-23T13:00:00Z', Steps: [
+        { Phase: 'Eventos', Source: 'Authentication', Status: 'Concluído', Detail: '4 evento(s)' },
+        { Phase: 'Eventos', Source: 'Kernel', Status: 'Falhou', Detail: 'Acesso negado' },
+        { Phase: 'Eventos', Source: 'PackageManagement', Status: 'Vazio', Detail: '0 evento(s)' },
+        { Phase: 'Voláteis', Source: 'processos', Status: 'Concluído', Files: ['01_volatile/processos.json'] },
+      ] })],
+    ['00_manifest/log-coverage.json', JSON.stringify([{ Channel: 'Authentication', Enabled: true,
+      OldestEventUtc: '2026-11-23T12:01:00Z', OldestAfterRequestedStart: true, Records: 800 }])],
+    ['01_volatile/processos.json', JSON.stringify({ CapturedUtc: '2026-11-23T13:00:04Z', Data: [{ Pid: 42, Name: 'sshd' }] })],
+    ['01_volatile/softwares.json', JSON.stringify({ CapturedUtc: '2026-11-23T13:00:04Z', Data: [
+      { DisplayName: 'Editor Demo', DisplayVersion: '2.4.1' }, { DisplayName: 'Leitor Demo', DisplayVersion: null },
+    ] })],
+    ['01_volatile/unit-files.json', JSON.stringify({ CapturedUtc: '2026-11-23T13:00:03Z', Data: ['demo.service'] })],
+    ['02_events/events.json', JSON.stringify(events)],
+    ['02_events/events.csv', csv],
+    ['04_report/timeline.csv', csv],
+    ['02_events/browser-downloads.json', JSON.stringify([{ TimeCreatedUtc: '2026-11-23T12:12:00Z', Browser: 'Firefox',
+      Url: 'https://example.test/file', Target: '/home/demo/Downloads/file' }])],
+    ['02_events/browser-downloads.csv', 'TimeCreatedUtc;Browser;Url;Target\n2026-11-23T12:12:00Z;Firefox;https://example.test/file;/home/demo/Downloads/file'],
+    [rawPath, 'Dados brutos fora da série de eventos consolidada.'],
+  ])
+}
+
+function addSums(files: Map<string, string>) {
+  const lines = Array.from(files, ([path, text]) => `${createHash('sha256').update(text).digest('hex')}  ${path}`)
+  files.set(sumsPath, lines.join('\n') + '\n')
 }
 
 describe('importação de pacote de caso', () => {
@@ -86,5 +168,85 @@ describe('importação de pacote de caso', () => {
   it('informa ZIP inválido antes de tentar processar arquivos internos', async () => {
     const { result } = await importCase(new File(['não é ZIP'], 'corrompido.zip'))
     expect(result).toMatchObject({ type: 'error', message: expect.stringContaining('ZIP inválido') })
+  })
+})
+
+describe('ZIP forense do LogsHarvest', () => {
+  it('filtra softwares importados e entrega a versão na linha do inventário', async () => {
+    const { batch, collection } = await loadCase(storedZip(harvestFiles()), null, () => {})
+    const { respond } = createInvestigation(batch.events, { ...summarizeEvents(batch), collection })
+    respond({ kind: 'view', token: 1, filters: emptyFilters, sequence: null })
+    const query = { kind: 'inventory', token: 2, viewId: 1, offset: 0, limit: 16, sort: 'kind', type: 'software' } as const
+    const result = respond({ ...query, search: '' })
+    expect(result).toMatchObject({ kind: 'inventory', page: {
+      total: 2,
+      kinds: expect.arrayContaining([{ kind: 'software', label: 'Softwares instalados' }]),
+      items: [{ name: 'Editor Demo', version: '2.4.1' }, { name: 'Leitor Demo' }],
+    } })
+    if (result?.kind !== 'inventory') throw new Error('Resposta inesperada do worker')
+    expect(result.page?.items[1]).not.toHaveProperty('version')
+    expect(respond({ ...query, search: '2.4.1' })).toMatchObject({ page: { total: 1 } })
+  })
+
+  it('analisa somente as séries preferidas e preserva os registros iguais da fonte original', async () => {
+    const files = harvestFiles()
+    addSums(files)
+    const { batch, collection } = await loadCase(storedZip(files), null, () => {})
+    expect(batch.events).toHaveLength(5)
+    expect(batch.uninterpretedCount).toBe(0)
+    expect(batch.events.filter(({ rawRef }) => rawRef?.path === '02_events/events.json')).toHaveLength(4)
+    expect(batch.events.find(({ action }) => action === 'browser-download')).toMatchObject({ browserActivity: { download: true } })
+    expect(collection.integrity).toEqual({ verifiedFiles: files.size - 1, uncheckedCases: 0, uncheckedArtifacts: 0 })
+    expect(collection.manifest).toMatchObject({ id: 'INC-1', status: 'Parcial', requestedStart: '2026-11-23T12:00:00.000000000Z' })
+    expect(collection.collectedAt).toBe('2026-11-23T13:01:00.000000000Z')
+    expect(collection.sources).toEqual(expect.arrayContaining([
+      expect.objectContaining({ source: 'Kernel', status: 'denied' }),
+      expect.objectContaining({ source: 'PackageManagement', status: 'empty' }),
+      expect.objectContaining({ source: 'Authentication', recordCount: 4, message: expect.stringContaining('retenção observada') }),
+    ]))
+    expect(collection.snapshots).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'processos', host: 'srv-demo', os: 'ubuntu', fields: { Pid: 42, Name: 'sshd' },
+        collectedAt: '2026-11-23T13:00:04.000000000Z' }),
+      expect.objectContaining({ kind: 'unit-files', fields: { value: 'demo.service' } }),
+    ]))
+    const { result } = await importCase(storedZip(files))
+    expect(result).toMatchObject({ type: 'ready', report: { eventCount: 5, findings: [] } })
+  })
+
+  it('usa o CSV quando o JSON está inválido e identifica a falta da lista de hashes', async () => {
+    const files = harvestFiles()
+    files.set('02_events/events.json', 'JSON interrompido')
+    const { batch, collection } = await loadCase(storedZip(files), null, () => {})
+    expect(batch.events).toHaveLength(5)
+    expect(batch.events.filter(({ rawRef }) => rawRef?.path === '02_events/events.csv')).toHaveLength(4)
+    expect(collection.integrity).toEqual({ verifiedFiles: 0, uncheckedCases: 1, uncheckedArtifacts: 0 })
+    expect(collection.sources).toContainEqual(expect.objectContaining({ path: '02_events/events.json', status: 'error' }))
+  })
+
+  it('mostra os artefatos complementares sem hash e os exclui da análise', async () => {
+    const files = harvestFiles()
+    addSums(files)
+    const extra = '03_raw/artifacts/startup-files/desktop.ini'
+    files.set(extra, '[.ShellClassInfo]')
+    const { batch, collection } = await loadCase(storedZip(files), null, () => {})
+    expect(batch.events).toHaveLength(5)
+    expect(collection.integrity).toEqual({ verifiedFiles: files.size - 2, uncheckedCases: 0, uncheckedArtifacts: 1 })
+    expect(collection.sources).toContainEqual(expect.objectContaining({ path: extra, status: 'partial' }))
+  })
+
+  it.each([
+    ['alterado', new Map([[rawPath, 'alteração com CRC de ZIP válido']]), /SHA-256 divergente/],
+    ['ausente', new Map([[rawPath, null]]), /ausente do ZIP/],
+    ['sem hash', new Map([['04_report/extra.txt', 'arquivo inserido']]), /não consta em SHA256SUMS/],
+    ['com lista inválida', new Map([[sumsPath, '123  caminho.txt']]), /entrada inválida/],
+  ])('rejeita o pacote %s antes de analisar eventos', async (_name, changes, error) => {
+    const files = harvestFiles()
+    addSums(files)
+    for (const [path, value] of changes) {
+      if (value === null) files.delete(path)
+      else files.set(path, value)
+    }
+    const { result } = await importCase(storedZip(files))
+    expect(result).toMatchObject({ type: 'error', message: expect.stringMatching(error) })
   })
 })

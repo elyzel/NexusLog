@@ -80,12 +80,12 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
   return value
 })
 
-export async function readZipEntry(file: Blob, entry: ZipEntry, directoryOffset: number) {
+export async function readZipEntry(file: Blob, entry: ZipEntry, directoryOffset: number, maxBytes = importLimits.fileBytes) {
   const corrupt = () => new LogImportError('Os dados do arquivo no ZIP estão incompletos ou corrompidos.')
   if (entry.invalidPath) throw new LogImportError('O caminho da entrada no ZIP é inválido.')
   if (entry.flags & 1) throw new LogImportError('O arquivo no ZIP está protegido por senha.')
   if (entry.method !== 0 && entry.method !== 8) throw new LogImportError('Método de compressão incompatível. Use ZIP comum (Deflate ou sem compressão).')
-  if (entry.size > importLimits.fileBytes) throw new LogImportError('A entrada excede o limite de 16 MiB por arquivo.')
+  if (entry.size > maxBytes) throw new LogImportError(`A entrada excede o limite de ${maxBytes / (1024 * 1024)} MiB por arquivo.`)
   if (entry.offset + localHeaderLength > directoryOffset) throw corrupt()
   const header = new DataView(await file.slice(entry.offset, entry.offset + localHeaderLength).arrayBuffer())
   if (header.getUint32(0, true) !== 0x04034b50 || header.getUint16(8, true) !== entry.method || (header.getUint16(6, true) & 1)) throw corrupt()

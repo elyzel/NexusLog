@@ -32,11 +32,19 @@ O limite de análise é de 16 MiB por arquivo. Arquivos de texto devem usar UTF-
 
 ## Pacote de caso
 
-Use **Importar Logs Padrão** para abrir o ZIP. O pacote deve conter uma pasta `00_manifest/` na raiz do caso. A importação aceita uma pasta externa única quando o ZIP inclui a pasta do caso junto com o seu conteúdo. Os limites atuais são de 64 MiB para o ZIP, 64 MiB descompactados no total, 16 MiB por entrada e até 512 entradas. Entradas grandes demais, corrompidas ou com formato incompatível aparecem na cobertura com o respectivo erro.
+Use **Importar Logs Padrão** para abrir o ZIP. O pacote deve conter uma pasta `00_manifest/` na raiz do caso. A importação aceita uma pasta externa única quando o ZIP inclui a pasta do caso junto com o seu conteúdo. O ZIP pode ter até 64 MiB e 512 entradas. Para interpretar os dados, o NexusLog lê até 64 MiB descompactados no total e 16 MiB por entrada.
+
+### Pacotes forenses do LogsHarvest
+
+O NexusLog usa `02_events/events.json` como fonte de eventos do sistema. Se faltar ou estiver ilegível, usa `events.csv` e, em seguida, `04_report/timeline.csv`. Visitas e downloads também usam uma representação por conjunto, com preferência pelo JSON. Os artefatos brutos ficam preservados no ZIP.
+
+A **Cobertura do caso** mostra o estado e o período solicitado no `case.json`, os resultados por etapa e as informações disponíveis de `log-coverage.json`. O **Inventário** usa os registros de `01_volatile` e o horário de captura informado em cada arquivo.
+
+Quando existe `00_manifest/SHA256SUMS.txt`, o NexusLog verifica todos os arquivos listados antes da análise. Um hash divergente ou um arquivo listado que esteja ausente impede a importação. Artefatos complementares de `03_raw/artifacts/` que estiverem fora da lista aparecem na cobertura como não verificados. Se o caso vier sem a lista, a cobertura informa que o SHA-256 está indisponível. A verificação aceita até 64 MiB por entrada e 512 MiB descompactados por ZIP.
 
 ### Convenções de leitura
 
-As convenções abaixo foram validadas com o pacote fictício. O formato das exportações reais do LogHarvest ainda precisa ser confirmado com amostras representativas.
+Pacotes com outros esquemas podem usar as convenções abaixo.
 
 | Conteúdo | Convenção aceita |
 | --- | --- |
@@ -98,7 +106,7 @@ A matriz lista fontes coletadas, parciais, vazias, negadas, ausentes e com erro.
 
 Abra os sinais de auditoria para consultar os hosts com registros de 4688 que incluem linha de comando, PowerShell 4104, Sysmon e auditd. A ausência de registros deixa a auditoria sem confirmação. O painel de qualidade mostra relógio divergente quando relatado, offsets UTC explícitos em hosts diferentes, journal volátil, bloqueio de histórico do navegador, Prefetch desabilitado e canais inexistentes informados como vazios. Um offset diferente pode ser esperado entre fusos. Um alerta de coleta inclui a fonte do diagnóstico quando disponível. [Linha de comando em eventos 4688](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/component-updates/command-line-process-auditing), [Armazenamento do journal](https://freedesktop.org/software/systemd/man/latest/systemd-journald.html)
 
-Os diagnósticos dependem das mensagens estruturadas e dos campos efetivamente exportados. As variações de exportações reais do LogHarvest, como nomes localizados e formatos de snapshots específicos de versões, ainda precisam ser verificadas com pacotes anonimizados.
+Os diagnósticos dependem das mensagens estruturadas e dos campos efetivamente exportados.
 
 ## Regras atuais
 

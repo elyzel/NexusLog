@@ -32,6 +32,16 @@ export interface CaseCollection {
   sources: CollectionStatus[]
   snapshots: SnapshotItem[]
   collectedAt: string | null
+  manifest?: CaseIdentification
+  integrity?: { verifiedFiles: number; uncheckedCases: number; uncheckedArtifacts: number }
+}
+
+export interface CaseIdentification {
+  id: string
+  name?: string
+  status?: string
+  requestedStart?: string
+  requestedEnd?: string
 }
 
 export function coverageWindow(source: CollectionStatus, period: Period | null) {

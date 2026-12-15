@@ -20,7 +20,7 @@ export interface EntityHistory {
 export const inventoryKinds = {
   process: 'Processos', service: 'Serviços', task: 'Tarefas agendadas', registry: 'Registro',
   tcp: 'Conexões TCP', user: 'Usuários locais', wmi: 'WMI', cron: 'Crontab',
-  timer: 'Timers', unit: 'Unidades systemd', other: 'Outros snapshots',
+  timer: 'Timers', unit: 'Unidades systemd', software: 'Softwares instalados', other: 'Outros snapshots',
 }
 export type InventoryKind = keyof typeof inventoryKinds
 export type InventorySort = 'signals' | 'kind' | 'host' | 'time'
@@ -28,6 +28,7 @@ export interface InventoryEntry {
   item: SnapshotItem
   kind: InventoryKind
   name: string
+  version?: string
   signals: { title: string; detail: string; eventId?: string }[]
 }
 export interface InventoryPage extends CasePage<InventoryEntry> {

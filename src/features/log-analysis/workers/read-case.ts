@@ -2,7 +2,8 @@ import { collectEvents, emptyBatch, mergeBatch, summarizeEvents, textReader, typ
 import { correctChannelStatus } from '../analysis/coverage-quality'
 import type { CollectionStatus, SnapshotItem } from '../model/collection'
 import type { EventOs, LogEvent } from '../model/log'
-import { parseCollectionLog, parseManifest, type CaseManifest, type ManifestSource } from '../parsers/case-manifest'
+import { checksumPath, verifyCaseChecksums } from '../parsers/case-checksums'
+import { parseCollectionLog, parseHarvestCoverage, parseManifest, type CaseManifest, type ManifestSource } from '../parsers/case-manifest'
 import { readZipDirectory, readZipEntry, type ZipEntry } from '../parsers/case-zip'
 import { decodeText } from '../parsers/decode-text'
 import { prepareEvtx } from '../parsers/evtx'
@@ -49,6 +50,7 @@ function collectionRow(meta: ManifestSource, path?: string): CollectionStatus {
     status: meta.status ?? 'absent', recordCount: meta.recordCount ?? 0,
     firstEvent: meta.firstEvent ?? null, lastEvent: meta.lastEvent ?? null,
     message: meta.message,
+    ...(meta.inventory ? { inventory: true } : {}),
   }
 }
 
@@ -79,16 +81,21 @@ function inventoryKind(path: string, kind: string | undefined) {
   }
 }
 
-function readSnapshots(text: string, format: 'csv' | 'json' | 'txt', kind: string, context: EventContext & { path: string }, fallbackDate: string | null) {
+function recordFields(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
+}
+
+function readSnapshots(text: string, format: 'csv' | 'json' | 'txt', kind: string, context: EventContext & { path: string }, fallbackDate: string | null,
+  harvest: boolean) {
   const snapshots: SnapshotItem[] = []
   const visit: RecordVisitor = ({ fields }) => {
     if (!fields) throw new LogImportError('O inventário contém um registro que não é um objeto.')
     const attributes = new Map(Object.entries(fields).map(([key, value]) => [key.toLowerCase().replace(/[^a-z0-9]/g, ''), value]))
     const pick = (...keys: string[]) => keys.map((key) => attributes.get(key))
       .find((value): value is string => typeof value === 'string' && !!value.trim())?.trim()
-    const collectedAt = parseTimestamp(pick('collectedat', 'capturedate', 'timestamp') ?? null, null).timestamp ?? fallbackDate
-    const createdAt = parseTimestamp(pick('createdat', 'creationtime', 'createtime', 'processstarttime', 'starttime', 'installdate') ?? null, null).timestamp ?? undefined
-    const updatedAt = parseTimestamp(pick('updatedat', 'lastwritetime', 'modifiedat', 'lastmodified', 'mtime') ?? null, null).timestamp ?? undefined
+    const collectedAt = parseTimestamp(pick('capturedutc', 'collectedat', 'capturedate', 'timestamp') ?? null, null).timestamp ?? fallbackDate
+    const createdAt = parseTimestamp(pick('createdat', 'createdutc', 'creationtime', 'creationdate', 'creationutc', 'createtime', 'processstarttime', 'starttime', 'installdate') ?? null, null).timestamp ?? undefined
+    const updatedAt = parseTimestamp(pick('updatedat', 'updatedutc', 'lastwritetime', 'lastwriteutc', 'modifiedat', 'modifiedutc', 'lastmodified', 'mtime') ?? null, null).timestamp ?? undefined
     snapshots.push({
       kind, os: normalizeOs(pick('os', 'platform')) ?? context.os,
       host: pick('host', 'hostname', 'computername') ?? context.host,
@@ -97,10 +104,33 @@ function readSnapshots(text: string, format: 'csv' | 'json' | 'txt', kind: strin
     })
   }
   if (text.trim()) {
-    if (format === 'json') parseJson(text, visit, ['items', 'snapshots', 'inventory', 'records', 'data', kind])
+    if (format === 'json' && harvest) {
+      let value: unknown
+      try { value = JSON.parse(text) } catch { throw new LogImportError('O inventário contém JSON inválido.') }
+      const wrapper = recordFields(value)
+      if (Array.isArray(wrapper?.Data)) {
+        const captured = typeof wrapper.CapturedUtc === 'string' ? wrapper.CapturedUtc : null
+        fallbackDate = parseTimestamp(captured, null).timestamp ?? fallbackDate
+        for (const item of wrapper.Data) {
+          const fields = recordFields(item) ?? (typeof item === 'string' ? { value: item } : null)
+          visit({ fields, raw: '' }, 0)
+        }
+      } else if (Array.isArray(value)) {
+        for (const item of value) visit({ fields: recordFields(item), raw: '' }, 0)
+      } else visit({ fields: wrapper, raw: '' }, 0)
+    } else if (format === 'json') parseJson(text, visit, ['items', 'snapshots', 'inventory', 'records', 'data', kind])
     else textReader(text, format).read(visit)
   }
   return snapshots
+}
+
+function harvestEventGroup(path: string) {
+  if (path === '04_report/timeline.csv') return 'events'
+  return /^02_events\/(events|browser-history|browser-downloads)\.(?:json|csv)$/.exec(path)?.[1]
+}
+
+function harvestPriority(path: string) {
+  return path.toLowerCase() === '04_report/timeline.csv' ? 2 : extension(path) === 'csv' ? 1 : 0
 }
 
 function eventCoverage(batch: EventBatch, meta: ManifestSource, context: EventContext & { path: string }) {
@@ -146,6 +176,7 @@ export async function loadCase(file: File, timeZone: string | null, progress: (p
   const data: CaseEntry[] = []
   const seen = new Set<string>()
   const coverage: CollectionStatus[] = []
+  let checksum: CaseEntry | undefined
   for (const entry of caseEntries) {
     const key = entry.relative.toLowerCase()
     if (entry.invalidPath || seen.has(key) || root && !entry.path.startsWith(root)) {
@@ -153,15 +184,26 @@ export async function loadCase(file: File, timeZone: string | null, progress: (p
       continue
     }
     seen.add(key)
-    if (metadataEntry(entry.relative)) manifests.push(entry)
+    if (key === checksumPath) checksum = entry
+    else if (metadataEntry(entry.relative)) manifests.push(entry)
     else if (!key.startsWith('00_manifest/')) data.push(entry)
+  }
+  if (checksum && coverage.length) throw new LogImportError('Não foi possível verificar SHA-256. O ZIP contém caminho inválido, duplicado ou fora da pasta do caso.')
+  let harvest = seen.has('00_manifest/case.json') && seen.has('00_manifest/tool-info.json')
+    || (seen.has('02_events/events.json') || seen.has('02_events/events.csv'))
+      && (seen.has('04_report/timeline.csv') || seen.has('00_manifest/log-coverage.json'))
+  const verification = checksum ? await verifyCaseChecksums(file, caseEntries, checksum, directoryOffset, progress, harvest) : undefined
+  for (const path of verification?.uncheckedArtifacts ?? []) {
+    coverage.push({ ...collectionRow({}, path), status: 'partial', message: 'Artefato bruto fora de SHA256SUMS.txt, sem verificação SHA-256.' })
   }
   const declared = new Map<string, ManifestSource>()
   function register(row: ManifestSource) {
     const key = row.path ? `path:${row.path.toLowerCase()}` : `source:${row.source?.toLowerCase()}:${row.host?.toLowerCase() ?? ''}`
     const stored = declared.get(key) ?? {}
     for (const [name, value] of Object.entries(row)) {
-      if (value !== undefined) Object.assign(stored, { [name]: value })
+      if (value === undefined) continue
+      if (harvest && name === 'message' && stored.message && stored.message !== value) stored.message += ` ${value}`
+      else Object.assign(stored, { [name]: value })
     }
     declared.set(key, stored)
   }
@@ -174,16 +216,29 @@ export async function loadCase(file: File, timeZone: string | null, progress: (p
   }
   let processed = 0
   const total = manifests.length + data.length
-  const updateProgress = () => progress(12 + Math.floor(++processed * 77 / Math.max(total, 1)))
+  const start = checksum ? 42 : 12
+  const updateProgress = () => progress(start + Math.floor(++processed * (89 - start) / Math.max(total, 1)))
   const defaults: Omit<CaseManifest, 'sources'> = { collectedAt: null }
-  for (const entry of manifests.filter(({ relative }) => extension(relative) !== 'log')) {
+  const caseManifest = manifests.find(({ relative }) => relative.toLowerCase() === '00_manifest/case.json')
+  for (const entry of manifests.filter(({ relative }) => extension(relative) !== 'log')
+    .sort((left, right) => Number(right === caseManifest) - Number(left === caseManifest))) {
     try {
       const format = extension(entry.relative)
+      const path = entry.relative.toLowerCase()
+      if (harvest && path === '00_manifest/tool-info.json') continue
       const text = decodeText(await extract(entry))
+      if (harvest && path === '00_manifest/log-coverage.json') {
+        parseHarvestCoverage(text).forEach(register)
+        continue
+      }
       const parsed = parseManifest(text, format === 'csv' ? 'csv' : 'json')
       defaults.host ??= parsed.host
       defaults.os ??= parsed.os
       defaults.collectedAt ??= parsed.collectedAt
+      if (entry === caseManifest && parsed.manifest) {
+        defaults.manifest = parsed.manifest
+        harvest = true
+      }
       parsed.sources.forEach(register)
     } catch (error) {
       coverage.push({ ...collectionRow({}, entry.relative), status: 'error', message: explain(error) })
@@ -194,6 +249,8 @@ export async function loadCase(file: File, timeZone: string | null, progress: (p
   // Apply observations after the manifest so reported failures can update planned sources.
   for (const entry of manifests.filter(({ relative }) => extension(relative) === 'log')) {
     try {
+      // The native manifest already contains the same steps with structured source names and paths.
+      if (defaults.manifest && entry.relative.toLowerCase() === '00_manifest/collection.log') continue
       parseCollectionLog(decodeText(await extract(entry))).forEach(register)
     } catch (error) {
       coverage.push({ ...collectionRow({}, entry.relative), status: 'error', message: explain(error) })
@@ -205,8 +262,11 @@ export async function loadCase(file: File, timeZone: string | null, progress: (p
   const merged = emptyBatch()
   const snapshots: SnapshotItem[] = []
   const matched = new Set<ManifestSource>()
+  const harvestedEvents = new Set<string>()
+  if (harvest) data.sort((left, right) => harvestPriority(left.relative) - harvestPriority(right.relative))
   for (const entry of data) {
     const path = entry.relative
+    const key = path.toLowerCase()
     const format = extension(path)
     const fallbackSource = inferSource(path)
     const meta = declared.get(`path:${path.toLowerCase()}`) ?? declared.get(`path:${entry.path.toLowerCase()}`)
@@ -218,7 +278,11 @@ export async function loadCase(file: File, timeZone: string | null, progress: (p
       os: meta.os ?? inferredOs(path) ?? defaults.os, browser: meta.browser, epoch: meta.epoch,
     }
     try {
-      const kind = inventoryKind(path, meta.kind)
+      const harvestSnapshot = harvest && (/^01_volatile\/[^/]+\.json$/.test(key) || key === '02_events/browser-context.json')
+      const eventGroup = harvest ? harvestEventGroup(key) : undefined
+      // LogHarvest publishes alternate representations of the same rows and keeps raw evidence separately.
+      if (harvest && (!harvestSnapshot && !eventGroup || eventGroup && harvestedEvents.has(eventGroup))) continue
+      const kind = harvestSnapshot ? fallbackSource : inventoryKind(path, meta.kind)
       if (!format || !/^(?:txt|log|jsonl|ndjson|json|csv|evtx)$/.test(format) || kind && format === 'evtx') {
         throw new LogImportError('Formato de entrada não suportado para este tipo de fonte.')
       }
@@ -229,8 +293,9 @@ export async function loadCase(file: File, timeZone: string | null, progress: (p
       } else if (format !== 'evtx') {
         const text = decodeText(bytes)
         const textFormat = format === 'csv' || format === 'json' ? format : 'txt'
+        if (eventGroup && !text.trim()) throw new LogImportError('O arquivo de eventos está vazio.')
         if (kind) {
-          const items = readSnapshots(text, textFormat, kind, context, defaults.collectedAt)
+          const items = readSnapshots(text, textFormat, kind, context, defaults.collectedAt, harvestSnapshot)
           for (const item of items) snapshots.push(item)
           coverage.push(observedStatus({
             ...collectionRow(meta, path), source: context.source, os: context.os, host: context.host,
@@ -245,10 +310,15 @@ export async function loadCase(file: File, timeZone: string | null, progress: (p
         }
       }
       for (const row of eventCoverage(batch, meta, context)) coverage.push(row)
+      if (eventGroup) {
+        if (!batch.events.length && batch.uninterpretedCount) continue
+        harvestedEvents.add(eventGroup)
+      }
       mergeBatch(merged, batch)
     } catch (error) {
       coverage.push({
         ...collectionRow(meta, path), os: context.os, host: context.host, status: 'error', recordCount: 0,
+        ...(harvest && /^01_volatile\//.test(key) ? { inventory: true } : {}),
         firstEvent: null, lastEvent: null, message: [meta.message, explain(error)].filter(Boolean).join(' '),
       })
     } finally {
@@ -261,11 +331,14 @@ export async function loadCase(file: File, timeZone: string | null, progress: (p
     const observed = !row.path && coverage.find((item) => item.source.toLowerCase() === status.source.toLowerCase()
       && (!row.host || row.host.toLowerCase() === item.host?.toLowerCase()))
     if (observed) {
-      if (!observed.message) observed.message = status.message
+      if (status.message && (!observed.message || harvest && observed.message !== status.message)) {
+        observed.message = [observed.message, status.message].filter(Boolean).join(' ')
+      }
       if (observed.status === 'ok' || observed.status === 'empty') observedStatus(observed, row)
       correctChannelStatus(observed, row.status === 'empty')
       continue
     }
+    if (row.retention && !row.status) continue
     if (row.path && (status.status === 'ok' || status.status === 'partial')) {
       status.status = 'absent'
       status.message = [status.message, 'O arquivo informado na coleta não está no ZIP.'].filter(Boolean).join(' ')
@@ -275,9 +348,12 @@ export async function loadCase(file: File, timeZone: string | null, progress: (p
     correctChannelStatus(status, row.status === 'empty')
     coverage.push(status)
   }
-  if (coverage.length === 0) throw new LogImportError('O pacote não contém arquivos de eventos, inventários ou status de coleta reconhecidos.')
+  const integrity = checksum || harvest ? { verifiedFiles: verification?.verifiedFiles ?? 0, uncheckedCases: checksum ? 0 : 1,
+    uncheckedArtifacts: verification?.uncheckedArtifacts.length ?? 0 } : undefined
+  if (coverage.length === 0 && !defaults.manifest) throw new LogImportError('O pacote não contém arquivos de eventos, inventários ou status de coleta reconhecidos.')
   progress(93)
-  return { batch: merged, collection: { sources: coverage, snapshots, collectedAt: defaults.collectedAt }, expanded }
+  return { batch: merged, collection: { sources: coverage, snapshots, collectedAt: defaults.collectedAt,
+    ...(defaults.manifest ? { manifest: defaults.manifest } : {}), ...(integrity ? { integrity } : {}) }, expanded }
 }
 
 export async function readCase(file: File, timeZone: string | null, progress: (percent: number) => void, retain?: (events: LogEvent[]) => void) {

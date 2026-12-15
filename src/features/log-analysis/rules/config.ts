@@ -6,6 +6,8 @@ export const importLimits = {
   archiveBytes: 64 * mib,
   expandedBytes: 64 * mib,
   archiveEntries: 512,
+  checksumFileBytes: 64 * mib,
+  checksumExpandedBytes: 512 * mib,
 }
 
 export const ruleLimits = {

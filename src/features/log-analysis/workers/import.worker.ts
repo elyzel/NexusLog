@@ -91,6 +91,12 @@ async function importLogs(request: ImportRequest) {
           if (event.rawRef) event.rawRef.path = pathFor(event.rawRef.path)
         }
         if (result.collection) {
+          if (result.collection.integrity) {
+            collection.integrity ??= { verifiedFiles: 0, uncheckedCases: 0, uncheckedArtifacts: 0 }
+            collection.integrity.verifiedFiles += result.collection.integrity.verifiedFiles
+            collection.integrity.uncheckedCases += result.collection.integrity.uncheckedCases
+            collection.integrity.uncheckedArtifacts += result.collection.integrity.uncheckedArtifacts
+          }
           for (const row of result.collection.sources) collection.sources.push({ ...row, path: pathFor(row.path) })
           for (const item of result.collection.snapshots) collection.snapshots.push(item.rawRef
             ? { ...item, rawRef: { ...item.rawRef, path: pathFor(item.rawRef.path) } } : item)

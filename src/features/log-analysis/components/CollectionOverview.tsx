@@ -32,6 +32,8 @@ export function CollectionOverview({ collection, zone = 'UTC', counts, itemCount
   const end = Math.min(start + pageSize, collection.sources.length)
   const sourceCount = collection.sources.length
   const snapshotCount = itemCount ?? collection.snapshots.length
+  const manifest = collection.manifest
+  const integrity = collection.integrity
   return (
     <section className="import-card min-w-0 rounded-2xl p-4 sm:p-6" aria-labelledby={headingId}>
       <h2 id={headingId} className="text-lg font-semibold text-white">Cobertura do caso</h2>
@@ -40,6 +42,22 @@ export function CollectionOverview({ collection, zone = 'UTC', counts, itemCount
         {' · '}{numbers.format(snapshotCount)} {snapshotCount === 1 ? 'item' : 'itens'} de inventário nos hosts
         {collection.collectedAt && <> · Coleta informada em {formatTime(collection.collectedAt, zone)}</>}
       </p>
+      {manifest && <p className="mt-2 text-sm text-slate-300">
+        {manifest.name && manifest.name !== manifest.id ? `${manifest.name} (${manifest.id})` : manifest.id}
+        {manifest.status && <> · Estado da coleta {manifest.status}</>}
+        {manifest.requestedStart && manifest.requestedEnd && <>
+          {' · Período solicitado de '}{formatTime(manifest.requestedStart, zone)} a {formatTime(manifest.requestedEnd, zone)}
+        </>}
+      </p>}
+      {integrity && integrity.verifiedFiles > 0 && <p className="mt-2 text-sm text-teal-200">
+        SHA-256 conferido em {numbers.format(integrity.verifiedFiles)} {integrity.verifiedFiles === 1 ? 'arquivo' : 'arquivos'}.
+      </p>}
+      {integrity && integrity.uncheckedCases > 0 && <p className="mt-2 text-sm text-amber-200">
+        SHA-256 indisponível em {numbers.format(integrity.uncheckedCases)} {integrity.uncheckedCases === 1 ? 'caso' : 'casos'} sem SHA256SUMS.txt.
+      </p>}
+      {integrity && integrity.uncheckedArtifacts > 0 && <p className="mt-2 text-sm text-amber-200">
+        {numbers.format(integrity.uncheckedArtifacts)} {integrity.uncheckedArtifacts === 1 ? 'artefato bruto sem hash no manifesto' : 'artefatos brutos sem hash no manifesto'}.
+      </p>}
       <div className="mt-4 overflow-x-auto rounded-lg border border-slate-700 focus-visible:outline focus-visible:outline-teal-300"
         role="region" aria-label="Tabela rolável de fontes do caso" tabIndex={0}>
         <table className="w-full min-w-[38rem] border-collapse text-left text-sm">

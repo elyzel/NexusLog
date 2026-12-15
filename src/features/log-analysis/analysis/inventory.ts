@@ -7,6 +7,7 @@ import { windowsChannel } from '../rules/windows-source'
 import { eventEntities, ipKey, lookupKey, processKey, type EntityRecord } from './entities'
 
 const types: [InventoryKind, RegExp][] = [
+  ['software', /^(?:softwares?|installed software|softwares? instalados?)$/],
   ['process', /\b(?:process(?:es)?|processos?)\b/], ['service', /\b(?:services?|servicos?)\b/],
   ['task', /\b(?:tasks?|tarefas?)\b/], ['registry', /\b(?:registry|registros?|autoruns?|run(?:once)?)\b/],
   ['tcp', /\b(?:tcp|connections?|conexoes)\b/], ['user', /\b(?:users?|accounts?|usuarios?)\b/],
@@ -114,6 +115,7 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
     const pidValue = /^(?:\d+|0x[\da-f]+)$/i.test(pidText) ? Number(pidText) : NaN
     const pid = Number.isSafeInteger(pidValue) ? pidValue : undefined
     const name = field(fields, 'displayname', 'servicename', 'taskname', 'username', 'unit', 'name', 'entry', 'consumer', 'filter') || peer || image || item.kind
+    const version = kind === 'software' ? field(fields, 'displayversion', 'installedversion', 'version') : ''
     const captured = timeOf(item.collectedAt)
     const remote = host && peer && lastBefore(auth.get(key(host, ipKey(peer))), captured)
     const actionAliases = kind === 'service' ? ['servicename', 'name'] : kind === 'task' ? ['taskname', 'name'] : ['sid', 'username', 'user', 'name']
@@ -170,7 +172,7 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
       add('Agendamento ou unidade alterado na janela', 'O último horário de alteração informado pelo snapshot está dentro da janela.')
     }
     const searchable = [item.kind, item.host, name, item.rawRef?.path, ...Object.values(fields).filter((value) => ['string', 'number', 'boolean'].includes(typeof value))]
-    inventory.push({ item, kind, name, signals, search: lookupKey(searchable.join(' ')) })
+    inventory.push({ item, kind, name, ...(version ? { version } : {}), signals, search: lookupKey(searchable.join(' ')) })
     kinds.add(kind)
   }
   const comparators: Record<InventorySort, (a: InventoryEntry, b: InventoryEntry) => number> = {
@@ -185,7 +187,7 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
       const term = lookupKey(search)
       const result = inventory.filter((entry) => (!type || entry.kind === type) && (!term || entry.search.includes(term)))
       result.sort((a, b) => comparators[sort](a, b) || a.name.localeCompare(b.name, 'pt-BR'))
-      return { total: result.length, items: result.slice(offset, end).map(({ item, kind, name, signals }) => ({ item, kind, name, signals })),
+      return { total: result.length, items: result.slice(offset, end).map(({ search: _search, ...entry }) => entry),
         kinds: [...kinds].map((kind) => ({ kind, label: inventoryKinds[kind] })).sort((a, b) => a.label.localeCompare(b.label, 'pt-BR')) }
     },
   }
