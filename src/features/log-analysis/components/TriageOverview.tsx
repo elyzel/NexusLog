@@ -1,9 +1,10 @@
 import { ArrowUpRight, Network, Server, UsersRound } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { CollectionStatus } from '../model/collection'
+import type { EntityRef } from '../model/case-evidence'
 import type { CaseView } from '../model/investigation'
-import type { AnalysisReport, EventOutcome, LogRanking } from '../model/log'
-import { tacticLabel, type HeatCell, type HeatState, type TriageSummary } from '../model/triage'
+import type { AnalysisReport, EventOutcome } from '../model/log'
+import { tacticLabel, type EntityRanking, type HeatCell, type HeatState, type InventoryRankings, type TriageSummary } from '../model/triage'
 import { aggregateZone, formatTime, numbers, severity } from './report-format'
 import { useWorkerQuery, type QueryWorker } from './investigation-client'
 
@@ -208,14 +209,17 @@ function FirstFindings({ view, report, zone, onSequence }: {
   )
 }
 
-function RankList({ title, data }: { title?: string; data: LogRanking }) {
+function RankList({ title, data, onEntity }: { title?: string; data: EntityRanking; onEntity?: (entity: EntityRef) => void }) {
   if (!data.items.length) return null
   return (
     <div className="mt-2">
       {title && <h4 className="text-xs font-semibold text-slate-300">{title}</h4>}
       <ol className="mt-1 space-y-1.5">
-        {data.items.map(({ value, count }) => <li key={value} className="flex items-baseline justify-between gap-2 text-sm">
-          <span className="min-w-0 truncate text-slate-200" title={value} dir="auto">{value}</span>
+        {data.items.map(({ value, count, entity }) => <li key={entity?.key ?? value} className="flex items-baseline justify-between gap-2 text-sm">
+          {entity && onEntity
+            ? <button type="button" className="min-w-0 truncate text-left text-teal-200 underline underline-offset-2"
+              title={value} dir="auto" onClick={() => onEntity(entity)}>{value}</button>
+            : <span className="min-w-0 truncate text-slate-200" title={value} dir="auto">{value}</span>}
           <span className="font-semibold tabular-nums text-white">{numbers.format(count)}</span>
         </li>)}
       </ol>
@@ -224,11 +228,13 @@ function RankList({ title, data }: { title?: string; data: LogRanking }) {
   )
 }
 
-export function TriageRankings({ triage }: { triage: TriageSummary }) {
+export function TriageRankings({ triage, inventory, onEntity }: {
+  triage: TriageSummary; inventory?: InventoryRankings; onEntity?: (entity: EntityRef) => void
+}) {
   const [selected, setSelected] = useState<EventOutcome | null>(null)
   const outcome = selected ?? outcomeChoices.find(([key]) => triage.outcomes[key] > 0)?.[0] ?? 'unknown'
   const { rankings, outcomes } = triage
-  const hasUsers = (['accounts', 'services', 'unresolved'] as const).some((key) => rankings[key][outcome].distinct > 0)
+  const hasUsers = (['accounts', 'services', 'unresolved', 'recorded'] as const).some((key) => rankings[key][outcome].distinct > 0)
   return (
     <section aria-labelledby="triage-ranking-title" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -242,23 +248,28 @@ export function TriageRankings({ triage }: { triage: TriageSummary }) {
         </div>
       </div>
       <div className="grid min-w-0 items-start gap-3 sm:grid-cols-3">
-        <section aria-labelledby="triage-users" className={hasUsers ? 'import-card min-w-0 rounded-xl p-3' : 'min-w-0 rounded-xl border border-slate-700 p-3'}>
+        <section aria-labelledby="triage-users" className={hasUsers || inventory?.users.distinct ? 'import-card min-w-0 rounded-xl p-3' : 'min-w-0 rounded-xl border border-slate-700 p-3'}>
           <h3 id="triage-users" className="flex items-center gap-2 font-semibold text-white"><UsersRound size={17} aria-hidden="true" />Principais usuários</h3>
           {hasUsers ? <>
-            <RankList title="Contas nomeadas" data={rankings.accounts[outcome]} />
-            <RankList title="Contas de serviço" data={rankings.services[outcome]} />
-            <RankList title="SIDs sem resolução" data={rankings.unresolved[outcome]} />
-          </> : <p className="mt-2 text-xs text-slate-300">Nenhum usuário identificado nos registros deste resultado.</p>}
+            <RankList title="Contas nomeadas" data={rankings.accounts[outcome]} onEntity={onEntity} />
+            <RankList title="Contas de serviço" data={rankings.services[outcome]} onEntity={onEntity} />
+            <RankList title="SIDs sem resolução" data={rankings.unresolved[outcome]} onEntity={onEntity} />
+            <RankList title="Identidades registradas (UserId)" data={rankings.recorded[outcome]} onEntity={onEntity} />
+          </> : !inventory?.users.distinct && <p className="mt-2 text-xs text-slate-300">Nenhum usuário identificado nos registros deste resultado.</p>}
+          {!!inventory?.users.distinct && <RankList title="Contas no inventário" data={inventory.users} onEntity={onEntity} />}
         </section>
         {([
           ['ips', 'Principais IPs', 'Nenhum IP nos registros deste resultado.', Network],
           ['hosts', 'Principais hosts', 'Nenhum host nos registros deste resultado.', Server],
         ] as const).map(([key, title, empty, Icon]) => {
           const ranking = rankings[key][outcome]
-          return <section key={key} aria-labelledby={`triage-${key}`} className={ranking.distinct
+          const inventoryIps = key === 'ips' && inventory?.ips.distinct ? inventory.ips : undefined
+          return <section key={key} aria-labelledby={`triage-${key}`} className={ranking.distinct || inventoryIps
             ? 'import-card min-w-0 rounded-xl p-3' : 'min-w-0 rounded-xl border border-slate-700 p-3'}>
             <h3 id={`triage-${key}`} className="flex items-center gap-2 font-semibold text-white"><Icon size={17} aria-hidden="true" />{title}</h3>
-            {ranking.distinct ? <RankList data={ranking} /> : <p className="mt-2 text-xs text-slate-300">{empty}</p>}
+            {ranking.distinct ? <RankList title={inventoryIps ? 'Nos eventos' : undefined} data={ranking} onEntity={onEntity} />
+              : !inventoryIps && <p className="mt-2 text-xs text-slate-300">{empty}</p>}
+            {inventoryIps && <RankList title="IPs no inventário" data={inventoryIps} onEntity={onEntity} />}
           </section>
         })}
       </div>
@@ -266,9 +277,10 @@ export function TriageRankings({ triage }: { triage: TriageSummary }) {
   )
 }
 
-export function TriageOverview({ view, viewId, report, sources, zone, request, tactic, onTactic, onSequence, onCoverage }: {
+export function TriageOverview({ view, viewId, report, sources, zone, request, tactic, onTactic, onSequence, onCoverage, onEntity }: {
   view: CaseView; viewId: number; report: AnalysisReport; sources: CollectionStatus[]; zone: string; request: QueryWorker;
   tactic?: string; onTactic: (value?: string) => void; onSequence: (index: number) => void; onCoverage: () => void
+  onEntity: (entity: EntityRef) => void
 }) {
   return <>
     <Kpis view={view} onCoverage={onCoverage} />
@@ -277,6 +289,6 @@ export function TriageOverview({ view, viewId, report, sources, zone, request, t
       <SourceHeatmap view={view} viewId={viewId} sources={sources} request={request} zone={zone} />
       <FirstFindings view={view} report={report} zone={zone} onSequence={onSequence} />
     </div>
-    <TriageRankings triage={view.triage} />
+    <TriageRankings triage={view.triage} inventory={view.inventoryRankings} onEntity={onEntity} />
   </>
 }

@@ -4,7 +4,8 @@ import type { AnalysisReport, EventCategory, LogEvent } from '../model/log'
 import { buildBrowsingList } from './browsing'
 import { buildQuality } from './coverage-quality'
 import { createTimeline } from './dashboard'
-import { eventEntities, indexEntities } from './entities'
+import { eventEntities, indexEntities, ipKey, rankInventoryEntities, rankedUserEntity } from './entities'
+import { inventoryEntities } from './entity-inventory'
 import { buildInventory } from './inventory'
 import { heatCells, heatIntervals, rankedAccount, triageCounters } from './triage'
 
@@ -65,7 +66,8 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
     return {
       event, row: rowFor(event), host: normalize(event.host), account, tactic: normalize(event.mitre?.tactic),
       origin: sourceKey(event.host, event.source ?? event.rawRef?.path ?? 'Fonte desconhecida', event.rawRef?.path),
-      users: [event.user, event.actor?.user, event.target?.user, event.actor?.sid, event.target?.sid, account?.value].map(normalize).filter(Boolean),
+      users: [event.user, event.recordedUserId, event.actor?.user, event.target?.user, event.actor?.sid, event.target?.sid, account?.value]
+        .map(normalize).filter(Boolean),
       ips: [...new Set([event.ip, event.srcIp, event.dstIp].map(normalize).filter(Boolean))],
       logons: [event.actor?.logonId, event.target?.logonId].map(normalize).filter((id) => id && !/^(?:0x)?0+$/.test(id)),
     }
@@ -73,6 +75,8 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
   indexed.sort((a, b) => (a.row.time ?? Infinity) - (b.row.time ?? Infinity)
     || (a.event.timestamp ?? '').localeCompare(b.event.timestamp ?? '') || Number(a.row.id) - Number(b.row.id))
   const byId = new Map(indexed.map((item) => [item.row.id, item]))
+  const inventoryForRanking = report.collection?.snapshots.flatMap(inventoryEntities)
+    .filter(({ kind }) => kind === 'user' || kind === 'ip')
   const sources = report.collection?.sources ?? observedSources(events)
   const sourceOrigins = sources.map((source) => sourceKey(source.host, source.source, source.path))
   const allHosts = new Map<string, string>()
@@ -160,7 +164,7 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
     let start: string | null = null
     let end: string | null = null
     for (const { row, event, origin, account, ips } of chosen) {
-      triage.recordEvent(event, account, ips)
+      triage.recordEvent(event, account, new Set(ips.map(ipKey)), rankedUserEntity(event, account?.value ?? event.recordedUserId))
       counts.set(origin, (counts.get(origin) ?? 0) + 1)
       if (row.time === null || !activeRange) continue
       let byInterval = heatCounts.get(origin)
@@ -206,7 +210,8 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
     const coverage = report.collection && sourceIndexes.length ? { complete, partial, total: sourceIndexes.length } : null
     return { timeline, triage: triage.finish(coverage), heatIntervals: heat, heatPeak, period: filters.period,
       start, end, eventCount: chosen.length, findingIndexes, density, points, markers, gaps,
-      sourceIndexes, sourceCounts, snapshotCount, seqCount: sequenceIds.size, rowCount: visibleRows.length }
+      sourceIndexes, sourceCounts, snapshotCount, seqCount: sequenceIds.size, rowCount: visibleRows.length,
+      inventoryRankings: inventoryForRanking?.length ? rankInventoryEntities(inventoryForRanking, filters) : undefined }
   }
 
   function details(id: string, minutes: number) {
@@ -267,12 +272,13 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
         page: browsingList(request.type, request.browser, request.search, offset, end) }
     }
     if (kind === 'entities' || kind === 'entity') {
-      if (active && currentFilters) entityIndex ??= indexEntities(selection)
+      if (active && currentFilters) entityIndex ??= indexEntities(selection, report.collection?.snapshots, currentFilters)
       if (kind === 'entities') return { kind, token, viewId: request.viewId,
         page: active && entityIndex ? entityIndex.list(request.type, request.search, offset, end) : null }
       const relationOffset = Math.max(0, request.relationOffset)
+      const inventoryOffset = Math.max(0, request.inventoryOffset ?? 0)
       return { kind, token, viewId: request.viewId, offset, relationOffset, history: active && entityIndex
-        ? entityIndex.history(request.entity, offset, end, relationOffset) : null }
+        ? entityIndex.history(request.entity, offset, end, relationOffset, inventoryOffset) : null }
     }
     if (kind === 'heatmap') {
       const rows = request.viewId === viewId ? visibleSources.slice(offset, end).map((sourceIndex) => {

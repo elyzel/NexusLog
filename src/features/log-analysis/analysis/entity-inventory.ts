@@ -1,0 +1,171 @@
+import type { EntityKind, EntityInventoryEvidence } from '../model/case-evidence'
+import type { SnapshotItem } from '../model/collection'
+import { fold } from '../parsers/normalize'
+
+export interface InventoryEntity {
+  kind: EntityKind
+  label: string
+  sid?: string
+  evidence: EntityInventoryEvidence
+  members?: GroupMember[]
+  localAccount?: true
+  administratorHost?: string
+  process?: { image: string; pid?: number; os?: SnapshotItem['os']; createdAt?: string }
+}
+
+interface GroupMember { name: string; sid?: string; objectClass: string; principalSource: string }
+const administratorsSid = 'S-1-5-32-544'
+
+function asRecord(value: unknown) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined
+}
+
+function text(value: unknown) {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+function processId(value: unknown) {
+  const pid = typeof value === 'number' ? value : /^(?:\d+|0x[\da-f]+)$/i.test(text(value)) ? Number(value) : NaN
+  return Number.isSafeInteger(pid) && pid >= 0 ? pid : undefined
+}
+
+function processSnapshot(item: SnapshotItem) {
+  const fields = new Map(Object.entries(item.fields).map(([key, value]) => [key.toLowerCase(), value]))
+  // LogsHarvest's Ubuntu collector stores each row of ps separately.
+  const ps = item.os !== 'windows'
+    ? /^\S+\s+(\d+)\s+(\d+)\s+\S+\s+\S+\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+\d{4}\s+(.+)$/.exec(text(fields.get('value'))) : null
+  const image = text(fields.get('executablepath')) || text(fields.get('image')) || text(fields.get('executable')) || text(fields.get('path'))
+  const name = text(fields.get('name')) || text(fields.get('processname')) || ps?.[3].replace(/^[|\s]*\\_\s+/, '')
+  const pid = processId(fields.get('processid')) ?? processId(fields.get('pid')) ?? processId(ps?.[1])
+  const parent = processId(fields.get('parentprocessid')) ?? processId(fields.get('ppid')) ?? processId(ps?.[2])
+  const label = [image || name, pid === undefined ? undefined : 'PID ' + pid, item.host].filter(Boolean).join(' · ')
+  if (!image && !name && pid === undefined) return undefined
+  const detail = ['Processo em execução na coleta', parent === undefined ? undefined : 'PID pai ' + parent].filter(Boolean).join(' · ')
+  return { label, detail, process: { image, pid, os: item.os, createdAt: item.createdAt } }
+}
+
+function readMembers(value: unknown): GroupMember[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((entry) => {
+    const member = asRecord(entry)
+    if (!member) return []
+    const sid = text(member.SID).toUpperCase() || undefined
+    const name = text(member.Name) || sid
+    return name ? [{ name, sid, objectClass: text(member.ObjectClass), principalSource: text(member.PrincipalSource) }] : []
+  })
+}
+
+export function memberEvidence(group: InventoryEntity): EntityInventoryEvidence[] {
+  return (group.members ?? []).map(({ name, sid, objectClass, principalSource }) => ({
+    ...group.evidence,
+    detail: ['Membro direto ' + name, sid !== name ? sid : undefined, objectClass, principalSource].filter(Boolean).join(' · '),
+  }))
+}
+
+export function administratorMembers(entities: InventoryEntity[]): InventoryEntity[] {
+  const groups = new Map<string, Map<string, InventoryEntity>>()
+  const accounts = new Map<string, Set<string>>()
+  for (const item of entities) {
+    const host = item.evidence.host?.toLowerCase()
+    if (!host || !item.sid) continue
+    if (item.kind === 'group') {
+      const snapshot = JSON.stringify([host, item.evidence.collectedAt, item.evidence.path])
+      const bySid = groups.get(snapshot) ?? new Map<string, InventoryEntity>()
+      bySid.set(item.sid, item)
+      groups.set(snapshot, bySid)
+    }
+    if (item.localAccount) {
+      const bySid = accounts.get(host) ?? new Set<string>()
+      bySid.add(item.sid)
+      accounts.set(host, bySid)
+    }
+  }
+  const confirmed: InventoryEntity[] = []
+  for (const bySid of groups.values()) {
+    const administrators = bySid.get(administratorsSid)
+    if (!administrators) continue
+    const localAccounts = accounts.get(administrators.evidence.host?.toLowerCase() ?? '')
+    const pending = [administrators]
+    const visited = new Set<InventoryEntity>()
+    for (const group of pending) {
+      if (visited.has(group)) continue
+      visited.add(group)
+      for (const member of group.members ?? []) {
+        if (!member.sid) continue
+        const nested = bySid.get(member.sid)
+        if (nested && !visited.has(nested)) pending.push(nested)
+        if (!/^(?:user|usuario)$/.test(fold(member.objectClass)) && !localAccounts?.has(member.sid)) continue
+        confirmed.push({
+          kind: 'user', sid: member.sid, label: member.name, administratorHost: group.evidence.host,
+          evidence: { ...group.evidence, detail: group === administrators
+            ? 'Membro direto de Administradores' : 'Membro de Administradores via ' + group.label },
+        })
+      }
+    }
+  }
+  return confirmed
+}
+
+function values(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap(values)
+  if (typeof value === 'string') return [value.trim()]
+  const entry = asRecord(value)
+  if (!entry) return []
+  const properties: unknown[] = Array.isArray(entry.CimInstanceProperties) ? entry.CimInstanceProperties : []
+  const addressFields = ['ipaddress', 'ipv4address', 'ipv6address', 'nexthop', 'serveraddresses']
+  const direct = Object.entries(entry).filter(([key]) => addressFields.includes(key.toLowerCase())).flatMap(([, address]) => values(address))
+  const wrapped = properties.map(asRecord).filter((property) => addressFields.includes(text(property?.Name).toLowerCase()))
+    .flatMap((property) => values(property?.Value))
+  return [...direct, ...wrapped]
+}
+
+function observedIp(value: string) {
+  const v4 = /^\d{1,3}(?:\.\d{1,3}){3}$/
+  if (v4.test(value)) return value !== '0.0.0.0' && value.split('.').every((part) => Number(part) <= 255 && String(Number(part)) === part)
+  const address = value.split('%', 1)[0]
+  if (!address.includes(':') || !/^[a-f0-9:.]+$/i.test(address)) return false
+  try { return new URL('http://[' + address + ']/').hostname !== '[::]' } catch { return false }
+}
+
+export function inventoryEntities(item: SnapshotItem): InventoryEntity[] {
+  const kind = fold(item.kind).replace(/[_-]+/g, ' ').trim()
+  const evidence = (detail: string): EntityInventoryEvidence => ({
+    host: item.host, collectedAt: item.collectedAt, path: item.rawRef?.path, row: item.rawRef?.row, detail,
+  })
+  if (/^(?:process|processes|processo|processos)$/.test(kind)) {
+    const process = processSnapshot(item)
+    return process ? [{ kind: 'process', label: process.label, process: process.process, evidence: evidence(process.detail) }] : []
+  }
+  if (/^(?:usuarios locais|local users|users|grupos locais|local groups)$/.test(kind)) {
+    const fields = new Map(Object.entries(item.fields).map(([key, value]) => [key.toLowerCase(), value]))
+    const name = text(fields.get('name')) || text(fields.get('username'))
+    const sid = text(fields.get('sid')).toUpperCase() || undefined
+    const identifier = name || sid
+    if (!identifier) return []
+    const group = /grupos|groups/.test(kind)
+    const domain = text(fields.get('domain')) || (item.os === 'windows' && !group ? item.host : undefined)
+    const label = name && domain && !name.includes('\\') ? domain + '\\' + name : identifier
+    const membership = text(fields.get('membershipstatus'))
+    const members = group && (membership === 'Completa' || membership === 'Parcial') ? readMembers(fields.get('members')) : undefined
+    const membershipDetail = membership === 'Completa' ? 'Membros diretos coletados'
+      : membership === 'Parcial' ? 'Leitura parcial dos membros diretos'
+        : membership === 'Falhou' ? 'Falha ao ler os membros diretos' : 'Participação no grupo não informada neste inventário'
+    const detail = [group ? 'Grupo local' : 'Conta local', sid,
+      fields.get('disabled') === true ? 'Desativada' : undefined,
+      group ? membershipDetail : undefined,
+    ].filter(Boolean).join(' · ')
+    return [{ kind: group ? 'group' : 'user', label, sid, evidence: evidence(detail),
+      ...(group ? { members } : { localAccount: true }),
+    }]
+  }
+  const roles = /^(?:conexoes tcp|tcp(?: connections)?)$/.test(kind)
+    ? [['localaddress', 'Endereço local TCP'], ['remoteaddress', 'Endereço remoto TCP']]
+    : /^(?:rede|network(?: interfaces)?)$/.test(kind)
+      ? [['ipv4address', 'Endereço da interface'], ['ipv6address', 'Endereço da interface'],
+        ['ipv4defaultgateway', 'Gateway padrão'], ['ipv6defaultgateway', 'Gateway padrão'], ['dnsserver', 'Servidor DNS']]
+      : []
+  if (!roles.length) return []
+  const fields = new Map(Object.entries(item.fields).map(([key, value]) => [key.toLowerCase(), value]))
+  return roles.flatMap(([key, detail]) => [...new Set(values(fields.get(key)))].filter(observedIp)
+    .map((label) => ({ kind: 'ip', label, evidence: evidence(detail) })))
+}

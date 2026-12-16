@@ -40,6 +40,7 @@ export interface LogEvent {
   provider?: string
   eventId: string | null
   user: string | null
+  recordedUserId?: string
   ip: string | null
   host: string | null
   message: string | null
@@ -111,9 +112,9 @@ export interface LogTimeline {
   undatedFindings: number
 }
 
-export interface LogRanking {
+export interface LogRanking<Item extends { value: string; count: number } = { value: string; count: number }> {
   distinct: number
-  items: { value: string; count: number }[]
+  items: Item[]
 }
 
 export interface AnalysisReport {

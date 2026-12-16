@@ -292,6 +292,7 @@ export function EventPanel({ detail, eventId, zone, minutes, note, pinned, onMin
           {event.timeStatus === 'incomplete' && <> · Timestamp incompleto</>}
         </p>}
         {event.rawRef?.path && <p className="mt-2 break-words text-sm text-slate-300">{event.rawRef.path} · Registro {event.rawRef.row} no arquivo</p>}
+        {event.recordedUserId && <p className="mt-2 break-words text-sm text-slate-200">Identidade registrada (UserId) · {event.recordedUserId}</p>}
         {event.message && <p className="mt-2 break-words text-sm text-slate-200">{event.message}</p>}
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="secondary-button disabled:opacity-40" disabled={!detail.previous} onClick={() => navigate('previous')}>Evento anterior</button>

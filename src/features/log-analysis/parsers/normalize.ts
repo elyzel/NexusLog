@@ -167,6 +167,7 @@ export function normalizeRecord(record: ParsedRecord, id: string, timeZone: stri
   const targetUser = pick(targetFields, 'user', 'name', 'username') ?? field('targetusername', 'targetuser', 'membername')
   const targetDomain = pick(targetFields, 'domain') ?? field('targetdomainname', 'targetdomain')
   const targetSid = pick(targetFields, 'sid') ?? field('targetusersid', 'targetsid', 'groupsid', 'membersid')
+  const recordedUserId = !actorUser && !actorSid && !targetUser && !targetSid ? pick(fields, 'userid') : null
   const targetLogon = pick(targetFields, 'logonid') ?? field('targetlogonid')
   const logonType = number(pick(actorFields, 'logontype') ?? field('logontype'), 255)
   const pid = number(pick(processFields, 'pid') ?? field('newprocessid', 'processid', 'pid'))
@@ -199,6 +200,7 @@ export function normalizeRecord(record: ParsedRecord, id: string, timeZone: stri
     time,
     event: {
       id, timestamp: time.timestamp, source, eventId, user, ip, host, message, raw: record.raw,
+      ...(recordedUserId ? { recordedUserId } : {}),
       ...(providerName ? { provider: providerName } : {}),
       tsUtc: time.timestamp, tsOriginal: date, tzAssumed: time.tzAssumed, precision: time.precision,
       timeStatus: time.status,

@@ -25,7 +25,9 @@ class WorkerStub extends EventTarget {
   postMessage = vi.fn<(request: InvestigationRequest) => void>()
 }
 
-function showReport({ findings = [finding], mobile = false, browsing = false }: { findings?: Finding[]; mobile?: boolean; browsing?: boolean } = {}) {
+function showReport({ findings = [finding], mobile = false, browsing = false, entities = false }: {
+  findings?: Finding[]; mobile?: boolean; browsing?: boolean; entities?: boolean
+} = {}) {
   vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({
     matches: mobile, addEventListener: vi.fn(), removeEventListener: vi.fn(),
   }))
@@ -33,14 +35,22 @@ function showReport({ findings = [finding], mobile = false, browsing = false }: 
   const onImport = vi.fn()
   let currentReport = { ...report, findings }
   let info: InvestigationInfo = { period, hosts: ['host-demo'], sources: [] }
-  if (browsing) {
-    const { read } = textReader(JSON.stringify([
+  if (browsing || entities) {
+    const events = browsing ? [
       { Browser: 'Chrome', TimeCreatedUtc: start, Url: 'https://docs.example/guide', Title: 'Guia fictício', Host: 'host-demo' },
       { Browser: 'Firefox', TimeCreatedUtc: end, Url: 'https://downloads.example/file', FinalUrl: 'https://cdn.example/final',
         DownloadId: 10, Target: 'C:\\Downloads\\manual.pdf', Host: 'host-demo' },
-    ]), 'json')
+    ] : [
+      { Platform: 'Windows', LogName: 'Security', EventId: 4624, Account: 'conta-evento', RemoteAddress: '::ffff:192.0.2.33', TimeCreatedUtc: start, Host: 'host-demo' },
+    ]
+    const { read } = textReader(JSON.stringify(events), 'json')
     const batch = collectEvents(read, null, {})
     currentReport = summarizeEvents(batch)
+    if (entities) currentReport.collection = { collectedAt: end, sources: [], snapshots: [
+      { kind: 'usuarios-locais', host: 'host-demo', collectedAt: end,
+        fields: { Name: 'instalada', Domain: 'LAB', SID: 'S-1-5-21-42-2001' } },
+      { kind: 'conexoes-tcp', host: 'host-demo', collectedAt: end, fields: { RemoteAddress: '198.51.100.19' } },
+    ] }
     const investigation = createInvestigation(batch.events, currentReport)
     info = investigation.info
     worker.postMessage.mockImplementation((request) => {
@@ -64,6 +74,20 @@ describe('navegação do relatório', () => {
   afterEach(() => {
     cleanup()
     vi.unstubAllGlobals()
+  })
+
+  it.each([
+    ['LAB\\instalada', 'Usuário', 'Observações no inventário'],
+    ['198.51.100.19', 'IP', 'Observações no inventário'],
+    ['conta-evento', 'Usuário', 'Histórico em todas as fontes do recorte'],
+    ['192.0.2.33', 'IP', 'Histórico em todas as fontes do recorte'],
+  ])('abre os detalhes de %s direto da Visão geral', async (value, kind, detail) => {
+    showReport({ entities: true })
+    const overview = within(screen.getByRole('tabpanel', { name: 'Visão geral' }))
+    fireEvent.click(await overview.findByRole('button', { name: value }))
+    const entities = within(await screen.findByRole('tabpanel', { name: 'Entidades' }))
+    expect(await entities.findByRole('heading', { name: `${kind} · ${value}` })).toBeTruthy()
+    expect(await entities.findByRole('heading', { name: detail })).toBeTruthy()
   })
 
   it('renderiza as seções, o indicador e as ações de navegação', () => {

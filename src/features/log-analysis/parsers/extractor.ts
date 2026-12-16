@@ -21,7 +21,7 @@ function mapFields(fields: ParsedRecord['fields']): ParsedRecord['fields'] {
     eventId: pick('eventid', 'id'),
     source: pick('logname', 'providername'),
     host: pick('machinename'),
-    user: pick('account', 'userid'),
+    user: caseExport ? pick('account') : pick('account', 'userid'),
     ip: pick('remoteaddress'),
     message: pick('message'),
   }

@@ -1,6 +1,6 @@
 import type { CollectionStatus } from './collection'
 import type { AnalysisReport, EventCategory, LogEvent } from './log'
-import type { HeatInterval, HeatRow, TriageSummary } from './triage'
+import type { HeatInterval, HeatRow, InventoryRankings, TriageSummary } from './triage'
 import type { BrowsingFilter, BrowsingPage, CasePage, CoverageQuality, EntityHistory, EntityKind, EntityRef, EntitySummary, InventoryKind, InventoryPage, InventorySort } from './case-evidence'
 
 export type Period = readonly [number, number]
@@ -42,6 +42,7 @@ export interface CaseView extends Pick<AnalysisReport, 'start' | 'end' | 'timeli
   sourceIndexes: number[]
   sourceCounts: number[]
   snapshotCount: number
+  inventoryRankings?: InventoryRankings
   seqCount: number
   rowCount: number
   triage: TriageSummary
@@ -63,7 +64,7 @@ export type QueryCommand =
   | { kind: 'inventory'; viewId: number; offset: number; limit: number; type: InventoryKind | ''; search: string; sort: InventorySort }
   | { kind: 'browsing'; viewId: number; offset: number; limit: number; type: BrowsingFilter; search: string; browser: string }
   | { kind: 'entities'; viewId: number; offset: number; limit: number; type: EntityKind; search: string }
-  | { kind: 'entity'; viewId: number; offset: number; limit: number; relationOffset: number; entity: EntityRef }
+  | { kind: 'entity'; viewId: number; offset: number; limit: number; relationOffset: number; inventoryOffset?: number; entity: EntityRef }
   | { kind: 'quality'; viewId: number }
   | { kind: 'heatmap'; viewId: number; offset: number; limit: number }
   | { kind: 'detail'; id: string; minutes: number; viewId: number }

@@ -43,8 +43,8 @@ function addRank(map: Map<string, LogRanking['items'][number]>, value: string | 
   else map.set(key, { value, count: 1 })
 }
 
-export function rank(values: Iterable<LogRanking['items'][number]>): LogRanking {
-  const items: LogRanking['items'] = []
+export function rank<Item extends LogRanking['items'][number]>(values: Iterable<Item>): LogRanking<Item> {
+  const items: Item[] = []
   let distinct = 0
   for (const item of values) {
     distinct += 1

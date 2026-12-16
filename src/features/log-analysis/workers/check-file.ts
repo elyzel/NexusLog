@@ -12,20 +12,19 @@ import { loadCase } from './read-case'
 
 export type LoadedLog =
   | { type: 'loaded'; file: ImportedFile; batch: EventBatch; expanded: number; collection?: CaseCollection }
-  | Extract<ImportUpdate, { type: 'error' | 'unavailable' }>
+  | Extract<ImportUpdate, { type: 'error' }>
 
 const error = (message: string): LoadedLog => ({ type: 'error', message })
 
 export async function loadFile({ file, timeZone, mode = 'standard' }: ImportRequest,
   progress: (percent: number) => void, expandedLimit = importLimits.expandedBytes): Promise<LoadedLog> {
   const format = detectFormat(file.name)
-  if (mode === 'extractor' && (!format || format === 'html' || format === 'evtx' || format === 'zip')) {
+  if (mode === 'extractor' && (!format || format === 'evtx' || format === 'zip')) {
     return error('Selecione um arquivo de eventos TXT, CSV ou JSON exportado pelo ExtractorLog.')
   }
-  if (!format) return error('Formato não aceito. Selecione um arquivo TXT, EVTX, CSV, HTML, JSON ou um pacote ZIP.')
+  if (!format) return error('Formato não aceito. Selecione um arquivo TXT, EVTX, CSV, JSON ou um pacote ZIP.')
   if (!file.size) return error('O arquivo está vazio. Selecione um log com conteúdo.')
   const imported = { name: file.name, size: file.size, format, ...(mode === 'extractor' ? { mode } : {}) }
-  if (format === 'html') return { type: 'unavailable', file: imported }
   if (format === 'zip') {
     progress(12)
     try {

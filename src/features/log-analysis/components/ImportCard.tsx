@@ -1,6 +1,6 @@
-import { AlertCircle, FileCheck2, FileUp, ShieldCheck, Terminal, Upload } from 'lucide-react'
+import { AlertCircle, FileUp, ShieldCheck, Terminal, Upload } from 'lucide-react'
 import { useEffect, useRef, useState, type DragEvent } from 'react'
-import { analyzedFormats, extractorFormats, logFormats, type ImportedFile, type ImportMode, type ImportRequest, type ImportUpdate, type TimeCommand } from '../model/import'
+import { extractorFormats, logFormats, type ImportedFile, type ImportMode, type ImportRequest, type ImportUpdate, type TimeCommand } from '../model/import'
 import type { AnalysisReport } from '../model/log'
 import type { InvestigationInfo } from '../model/investigation'
 import { defaultTimeConfiguration, sameTimeInterpretation, type TimeConfiguration, type TimeDisplay, type TimePreview, type TimeProfile } from '../model/temporal'
@@ -12,7 +12,6 @@ import { TimezoneConfigurationWizard } from './TimezoneConfigurationWizard'
 type ImportState =
   | { status: 'idle'; notice?: string }
   | { status: 'checking'; percent: number }
-  | { status: 'unavailable'; file: ImportedFile }
   | { status: 'ready' }
   | { status: 'error'; message: string }
 
@@ -33,8 +32,6 @@ interface Wizard {
 
 const acceptedFormats = logFormats.map((format) => '.' + format).join(',')
 const acceptedExtractorFormats = extractorFormats.map((format) => '.' + format).join(',')
-const pendingFormats = logFormats.filter((format) => !analyzedFormats.some((ready) => ready === format))
-const fileSize = Intl.NumberFormat('pt-BR', { style: 'unit', unit: 'byte', unitDisplay: 'short' })
 
 function isFileDrag(event: { dataTransfer: DataTransfer | null }) {
   return event.dataTransfer?.types.includes('Files')
@@ -136,11 +133,6 @@ export function ImportCard() {
               previewRequest.current = null
             }
             if (applying.current === update.token) rejectWorker(worker, update.message)
-            break
-          case 'unavailable':
-            worker.terminate()
-            activeWorker.current = null
-            setState({ status: 'unavailable', file: update.file })
             break
           case 'error':
             rejectWorker(worker, update.message)
@@ -262,8 +254,6 @@ export function ImportCard() {
   }
 
   const checking = state.status === 'checking'
-  const unavailable = state.status === 'unavailable'
-  const ImportIcon = unavailable ? FileCheck2 : FileUp
   const reportProps = ready ? {
     file: ready.file, report: ready.report, timeZone: ready.timeZone, temporal: ready.temporal,
     onDisplayZone: changeDisplay, onReconfigure: reconfigureTime,
@@ -323,23 +313,17 @@ export function ImportCard() {
               onDrop={handleDrop}
             >
               <span className="upload-icon mb-5 grid size-14 place-items-center rounded-2xl">
-                <ImportIcon size={26} strokeWidth={1.65} aria-hidden="true" />
+                <FileUp size={26} strokeWidth={1.65} aria-hidden="true" />
               </span>
 
               <h2 className="text-lg font-semibold tracking-tight text-white sm:text-xl">
-                {checking ? 'Analisando arquivo' : unavailable ? 'Arquivo selecionado' : 'Adicione um arquivo de log'}
+                {checking ? 'Analisando arquivo' : 'Adicione um arquivo de log'}
               </h2>
 
               {checking ? (
                 <div className="mt-4 w-full max-w-xs">
                   <progress aria-label="Análise do arquivo" className="import-progress block h-2 w-full" value={state.percent} max={100} />
                   <span className="mt-2 block text-sm text-slate-300">{state.percent}%</span>
-                </div>
-              ) : unavailable ? (
-                <div className="mt-2 max-w-full text-sm text-slate-300" role="status">
-                  <p className="font-medium break-all text-white" dir="auto">{state.file.name}</p>
-                  <p className="mt-1">{state.file.format.toUpperCase()} · {fileSize.format(state.file.size)}</p>
-                  <p className="mt-2">A análise deste formato ainda está em desenvolvimento.</p>
                 </div>
               ) : (
                 <p className="mt-2 text-sm text-slate-300">Arraste arquivos de log ou um pacote de caso ZIP.</p>
@@ -372,9 +356,8 @@ export function ImportCard() {
             {ready && !checking && <div className="mt-3 text-center">
               <button type="button" className="secondary-button" onClick={() => setState({ status: 'ready' })}>Voltar ao caso anterior</button>
             </div>}
-            <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 px-3 pt-4 pb-2 text-center text-xs sm:justify-between">
-              <span className="text-teal-200">Disponíveis · {analyzedFormats.join(', ').toUpperCase()}</span>
-              <span className="text-slate-400">Em desenvolvimento · {pendingFormats.join(', ').toUpperCase()}</span>
+            <div className="px-3 pt-4 pb-2 text-center text-xs text-teal-200">
+              Formatos aceitos · {logFormats.join(', ').toUpperCase()}
             </div>
           </section>
 

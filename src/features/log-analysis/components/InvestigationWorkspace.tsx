@@ -60,6 +60,7 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
   const zone = props.temporal ? displayTimeZone(props.temporal.configuration.display) : fallbackZone
   const [sequence, setSequence] = useState<number | null>(null)
   const [eventId, setEventId] = useState<string | null>(null)
+  const [selectedEntity, setSelectedEntity] = useState<EntityRef | null>(null)
   const [minutes, setMinutes] = useState(10)
   const [pinned, setPinned] = useState(pins.current)
   const [exportError, setExportError] = useState<string | null>(null)
@@ -124,6 +125,11 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
     setFilters((current) => ({ ...current, entity }))
     setSequence(null)
     goToSection('linha-do-tempo')
+  }
+
+  function openEntity(entity: EntityRef) {
+    setSelectedEntity(entity)
+    openReportSection('entidades')
   }
 
   function openBrowsingEvent(id: string) {
@@ -213,7 +219,7 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
           {id === 'visao-geral' && <>
             <TriageOverview view={view} viewId={viewId} report={report} sources={allSources} zone={zone} request={request}
               tactic={filters.tactic} onTactic={(tactic) => setFilters((current) => ({ ...current, tactic }))}
-              onSequence={openSequence} onCoverage={() => goToSection('cobertura')} />
+              onSequence={openSequence} onCoverage={() => goToSection('cobertura')} onEntity={openEntity} />
             <AnalysisSummary {...props} report={summary} displayZone={zone} compact />
             {props.temporal && <CaseTimeSummary time={props.temporal} onReconfigure={props.onReconfigure} />}
             <details className="rounded-xl border border-slate-700 p-3" open={activityOpen} onToggle={(event) => setActivityOpen(event.currentTarget.open)}>
@@ -239,7 +245,8 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
             </section>}
           </>}
           {id === 'entidades' && <>
-            <EntitiesTab request={request} viewId={viewId} zone={zone} onEvent={openEvent} onTimeline={openEntityTimeline} />
+            <EntitiesTab request={request} viewId={viewId} zone={zone} entity={selectedEntity} onEntityChange={setSelectedEntity}
+              onEvent={openEvent} onTimeline={openEntityTimeline} />
             <TriageRankings triage={view.triage} />
           </>}
           {id === 'achados' && <FindingsTable findings={findings} coverage={report.coverage} evidence={report.evidence} zone={zone}

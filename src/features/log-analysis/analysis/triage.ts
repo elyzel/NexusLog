@@ -1,4 +1,5 @@
 import type { CollectionStatus } from '../model/collection'
+import type { EntityRef } from '../model/case-evidence'
 import type { Period } from '../model/investigation'
 import type { EventOutcome, Finding, LogEvent } from '../model/log'
 import type { AccountKind, HeatCell, HeatInterval, RankedEntity, TriageSummary } from '../model/triage'
@@ -42,31 +43,31 @@ export function rankedAccount(event: LogEvent): RankedAccount | undefined {
   if (sid && sidPattern.test(sid)) return { value: sid, kind: 'unresolved' }
 }
 
-type Counter = Map<string, { value: string; counts: Record<EventOutcome, number> }>
+type Counter = Map<string, { value: string; entity?: EntityRef; counts: Record<EventOutcome, number> }>
 const outcomeNames = ['success', 'failure', 'unknown'] as const
 const severityOrder = { critical: 4, high: 3, medium: 2, low: 1 }
 const zeroOutcomes = () => ({ success: 0, failure: 0, unknown: 0 })
 
-function increment(counter: Counter, value: string | null | undefined, outcome: EventOutcome) {
+function increment(counter: Counter, value: string | null | undefined, outcome: EventOutcome, entity?: EntityRef) {
   if (!value) return
-  const key = value.toLowerCase()
+  const key = entity?.key ?? value.toLowerCase()
   let item = counter.get(key)
   if (!item) {
-    item = { value, counts: zeroOutcomes() }
+    item = { value, entity, counts: zeroOutcomes() }
     counter.set(key, item)
   }
   item.counts[outcome] += 1
 }
 
 function* countsFor(counter: Counter, outcome: EventOutcome) {
-  for (const { value, counts } of counter.values()) {
-    if (counts[outcome]) yield { value, count: counts[outcome] }
+  for (const { value, entity, counts } of counter.values()) {
+    if (counts[outcome]) yield { value, count: counts[outcome], ...(entity ? { entity } : {}) }
   }
 }
 
 export function triageCounters() {
   const counters: Record<RankedEntity, Counter> = {
-    accounts: new Map(), services: new Map(), unresolved: new Map(), ips: new Map(), hosts: new Map(),
+    accounts: new Map(), services: new Map(), unresolved: new Map(), recorded: new Map(), ips: new Map(), hosts: new Map(),
   }
   const tactics = new Map<string, number>()
   const outcomes = zeroOutcomes()
@@ -78,11 +79,12 @@ export function triageCounters() {
 
   return {
     recordTactic(key: string) { if (key) tactics.set(key, (tactics.get(key) ?? 0) + 1) },
-    recordEvent(event: LogEvent, account: RankedAccount | undefined, ips: string[]) {
+    recordEvent(event: LogEvent, account: RankedAccount | undefined, ips: Iterable<string>, user?: EntityRef) {
       const outcome = event.outcome ?? 'unknown'
       outcomes[outcome] += 1
-      if (account) increment(counters[account.kind], account.value, outcome)
-      for (const ip of ips) increment(counters.ips, ip, outcome)
+      if (account) increment(counters[account.kind], account.value, outcome, user)
+      else increment(counters.recorded, event.recordedUserId, outcome, user)
+      for (const ip of ips) increment(counters.ips, ip, outcome, { kind: 'ip', key: ip, label: ip })
       increment(counters.hosts, event.host?.trim(), outcome)
     },
     recordFinding(index: number, finding: Finding) {
@@ -100,7 +102,8 @@ export function triageCounters() {
         rankings[name] = groups
       }
       return {
-        hosts: counters.hosts.size, users: counters.accounts.size + counters.services.size + counters.unresolved.size,
+        hosts: counters.hosts.size,
+        users: new Set([...counters.accounts.keys(), ...counters.services.keys(), ...counters.unresolved.keys(), ...counters.recorded.keys()]).size,
         tactics: [...tactics].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key)),
         severity, outcomes, rankings, priorities: priorities.map(({ index }) => index), coverage,
       }

@@ -128,7 +128,7 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
     if (filters.entity) {
       const entity = filters.entity
       const exact = { host, user: item.os === 'linux' || item.os === 'ubuntu' ? identity : lookupKey(identity),
-        ip: addresses.find((address) => address === entity.key), process: kind === 'process' ? processKey(host, image, pid, item.os) : '' }
+        ip: addresses.find((address) => address === entity.key), process: kind === 'process' ? processKey(host, image, pid, item.os) : '', group: '' }
       if (exact[entity.kind] !== entity.key && ![change, remote].some((record) =>
         record && eventEntities(record.event).some((ref) => ref.kind === entity.kind && ref.key === entity.key))) continue
     }
@@ -138,7 +138,8 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
     const updated = dates[2]
     const isTcp = kind === 'tcp' && (/\btcp[46]?\b/i.test(item.kind) || /^tcp[46]?$/i.test(field(fields, 'protocol', 'proto')))
       && !/^udp[46]?$/i.test(field(fields, 'protocol', 'proto'))
-    if (filters.period && !dates.some((date) => within(date, filters.period!)) && !change && !(isTcp && remote)) continue
+    // Installed software describes the host at capture time, independently of the event window.
+    if (kind !== 'software' && filters.period && !dates.some((date) => within(date, filters.period!)) && !change && !(isTcp && remote)) continue
     const signals: InventoryEntry['signals'] = []
     const add = (title: string, detail: string, event?: EntityRecord) => signals.push({ title, detail, eventId: event?.row.id })
     if (kind === 'process' && item.os === 'windows' && host && pid !== undefined && period && within(created, period)

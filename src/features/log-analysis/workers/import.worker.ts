@@ -76,7 +76,7 @@ async function importLogs(request: ImportRequest) {
         importLimits.expandedBytes - expanded)
       if (result.type !== 'loaded') {
         worker.postMessage(files.length === 1 ? result : {
-          type: 'error', message: original.name + ' · ' + (result.type === 'error' ? result.message : 'Formato ainda indisponível para análise.'),
+          type: 'error', message: original.name + ' · ' + result.message,
         })
         return
       }

@@ -69,9 +69,16 @@ describe('triagem da investigação', () => {
       hosts: 2, users: 5, outcomes: { success: 7, failure: 6, unknown: 2 },
       coverage: { complete: 4, partial: 1, total: 7 },
     } })
-    expect(view.triage.rankings.services.success.items).toEqual([{ value: 'SYSTEM', count: 2 }, { value: 'LOCAL SERVICE', count: 1 }])
-    expect(view.triage.rankings.unresolved.failure.items).toEqual([{ value: 'S-1-5-21-101-202-303-1616', count: 1 }])
-    expect(view.triage.rankings.ips.failure.items).toEqual([{ value: '192.0.2.43', count: 5 }])
+    expect(view.triage.rankings.services.success.items).toMatchObject([{ value: 'SYSTEM', count: 2 }, { value: 'LOCAL SERVICE', count: 1 }])
+    expect(view.triage.rankings.unresolved.failure.items).toMatchObject([{ value: 'S-1-5-21-101-202-303-1616', count: 1 }])
+    expect(view.triage.rankings.ips.failure.items).toMatchObject([{ value: '192.0.2.43', count: 5 }])
+    for (const group of [view.triage.rankings.services.success, view.triage.rankings.unresolved.failure, view.triage.rankings.ips.failure]) {
+      for (const { entity } of group.items) {
+        if (!entity) throw new Error('Identificador da entidade ausente no ranking')
+        expect(query.respond({ kind: 'entity', token: 2, viewId: 1, offset: 0, limit: 5, relationOffset: 0, entity }))
+          .toMatchObject({ history: { entity: { key: entity.key, count: expect.any(Number) } } })
+      }
+    }
     expect(view.triage.tactics).toEqual(['defense-evasion', 'execution', 'persistence'].map((key) => ({ key, count: 1 })))
     expect(view.triage.priorities.map((index) => report.findings[index].ruleId)).toEqual(['cleared-logs', 'brute-force'])
     const map = query.respond({ kind: 'heatmap', token: 2, viewId: 1, offset: 0, limit: 10 })

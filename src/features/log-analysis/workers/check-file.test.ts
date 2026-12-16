@@ -4,11 +4,11 @@ import type { ImportUpdate } from '../model/import'
 import { checkFile } from './check-file'
 
 describe('detecção por extensão', () => {
-  it.each(['txt', 'evtx', 'csv', 'html', 'json', 'zip'])('reconhece %s sem distinguir caixa', (extension) => {
+  it.each(['txt', 'evtx', 'csv', 'json', 'zip'])('reconhece %s sem distinguir caixa', (extension) => {
     expect(detectFormat(`seguranca.${extension.toUpperCase()}`)).toBe(extension)
   })
 
-  it.each(['seguranca', 'seguranca.csv.exe', '.csv'])('rejeita %s', (name) => {
+  it.each(['seguranca', 'seguranca.csv.exe', '.csv', 'registro.HTML'])('rejeita %s', (name) => {
     expect(detectFormat(name)).toBeUndefined()
   })
 })
@@ -37,17 +37,6 @@ describe('verificação local do arquivo', () => {
     }))
   })
 
-  it('indica um formato em desenvolvimento sem lê-lo', async () => {
-    const file = new File(['registro'], 'registro.html')
-    const read = vi.spyOn(file, 'arrayBuffer')
-    const publish = vi.fn()
-
-    await checkFile({ file, timeZone: null }, publish)
-
-    expect(read).not.toHaveBeenCalled()
-    expect(publish).toHaveBeenCalledExactlyOnceWith({ type: 'unavailable', file: { name: file.name, size: file.size, format: 'html' } })
-  })
-
   it('não interpreta texto renomeado para EVTX', async () => {
     const file = new File(['2026-11-23T12:00:00Z Serviço iniciado'], 'registro.evtx')
     const publish = vi.fn()
@@ -60,6 +49,7 @@ describe('verificação local do arquivo', () => {
   it.each([
     ['vazio.csv', '', 'O arquivo está vazio.'],
     ['registro.log', 'conteúdo', 'Formato não aceito.'],
+    ['registro.html', '<p>registro</p>', 'Formato não aceito.'],
   ])('rejeita %s antes da leitura', async (name, content, message) => {
     const file = new File([content], name)
     const read = vi.spyOn(file, 'arrayBuffer')

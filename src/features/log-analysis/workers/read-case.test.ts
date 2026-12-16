@@ -172,10 +172,135 @@ describe('importação de pacote de caso', () => {
 })
 
 describe('ZIP forense do LogsHarvest', () => {
+  it('identifica as origens dos processos e mantém separado um PID reutilizado', async () => {
+    const files = harvestFiles()
+    files.set('00_manifest/case.json', JSON.stringify({ CaseId: 'PROC', Platform: 'Windows', Host: 'pc-teste', Steps: [] }))
+    const event = { TimeCreatedUtc: '2026-11-23T12:04:00Z', Platform: 'Windows', LogName: 'Security', EventId: 4688, MachineName: 'PC-TESTE' }
+    files.set('02_events/events.json', JSON.stringify([
+      { ...event, Image: 'C:/Lab/Editor.exe', ProcessId: 42 },
+      { ...event, Image: 'C:\\Lab\\Reuso.exe', ProcessId: 49 },
+      { ...event, Image: 'C:\\Lab\\SoEvento.exe', ProcessId: 50 },
+    ]))
+    files.set('01_volatile/processos.json', JSON.stringify({ CapturedUtc: '2026-11-23T13:00:04Z', Data: [
+      { Name: 'Editor.exe', ExecutablePath: 'c:\\lab\\editor.exe', ProcessId: 42, ParentProcessId: 3, CreationDate: '2026-11-23T12:03:00Z' },
+      { Name: 'Reuso.exe', ExecutablePath: 'C:\\Lab\\Reuso.exe', ProcessId: 49, CreationDate: '2026-11-23T12:08:00Z' },
+      { Name: 'SemCaminho', ProcessId: 0 },
+    ] }))
+    const { batch, collection } = await loadCase(storedZip(files), null, () => {})
+    const { respond } = createInvestigation(batch.events, { ...summarizeEvents(batch), collection })
+    respond({ kind: 'view', token: 1, filters: { ...emptyFilters, period: [Date.parse('2026-11-23T12:00:00Z'), Date.parse('2026-11-23T12:10:00Z')] }, sequence: null })
+    const query = { kind: 'entities', token: 2, viewId: 1, offset: 0, limit: 16, type: 'process' } as const
+    expect(respond({ ...query, search: '' })).toMatchObject({ page: { total: 5, items: expect.arrayContaining([
+      expect.objectContaining({ label: expect.stringContaining('Editor.exe'), count: 1, inventoryCount: 1 }),
+      expect.objectContaining({ label: expect.stringContaining('SemCaminho · PID 0'), count: 0, inventoryCount: 1 }),
+      expect.objectContaining({ label: expect.stringContaining('SoEvento.exe'), count: 1 }),
+    ]) } })
+    expect(respond({ ...query, search: 'reuso' })).toMatchObject({ page: { total: 2, items: [{ count: 1 }, { count: 0, inventoryCount: 1 }] } })
+    const result = respond({ ...query, search: 'editor' })
+    const editor = result?.kind === 'entities' && result.page?.items[0]
+    if (!editor) throw new Error('Processo Editor ausente')
+    expect(respond({ kind: 'entity', token: 3, viewId: 1, entity: editor, offset: 0, limit: 16, relationOffset: 0 })).toMatchObject({
+      history: { rows: { total: 1 }, inventory: { total: 1, items: [{ path: '01_volatile/processos.json',
+        detail: expect.stringContaining('PID pai 3') }] } },
+    })
+  })
+
+  it('interpreta processos de inventários Ubuntu armazenados como linhas de ps', async () => {
+    const files = harvestFiles()
+    files.set('01_volatile/processos.json', JSON.stringify({ CapturedUtc: '2026-11-23T13:00:04Z', Data: [
+      'USER PID PPID STARTED COMMAND', 'demo 341 120 Mon Nov 23 12:01:00 2026  \\_ app-demo',
+    ] }))
+    const { batch, collection } = await loadCase(storedZip(files), null, () => {})
+    const { respond } = createInvestigation(batch.events, { ...summarizeEvents(batch), collection })
+    respond({ kind: 'view', token: 1, filters: emptyFilters, sequence: null })
+    expect(respond({ kind: 'entities', token: 2, viewId: 1, offset: 0, limit: 16, type: 'process', search: '' })).toMatchObject({
+      page: { total: 1, items: [{ label: 'app-demo · PID 341 · srv-demo', count: 0, inventoryCount: 1 }] },
+    })
+  })
+
+  it('indica administradores confirmados por SID e expõe os membros de cada grupo', async () => {
+    const files = harvestFiles()
+    files.set('02_events/events.json', '[]')
+    const snapshot = (Data: unknown[]) => JSON.stringify({ CapturedUtc: '2026-11-23T13:00:04Z', Data })
+    const sid = (id: number) => `S-1-5-21-42-${id}`
+    const group = (Name: string, SID: string, Members: unknown[], MembershipStatus = 'Completa') => ({ Name, SID, Members, MembershipStatus })
+    const member = (Name: string, SID: string, ObjectClass = 'User') => ({ Name, SID, ObjectClass })
+    files.set('01_volatile/usuarios-locais.json', snapshot([
+      { Name: 'direta', SID: sid(1001) }, { Name: 'indireta', SID: sid(1002) }, { Name: 'comum', SID: sid(1003) },
+    ]))
+    files.set('01_volatile/grupos-locais.json', snapshot([
+      group('Administradores', 'S-1-5-32-544', [member('direta', sid(1001)), member('Suporte', sid(2001), 'Group'),
+        member('DOMINIO\\Grupo remoto', 'S-1-5-21-43-2002', 'Grupo'),
+        member('DOMINIO\\conta-remota', 'S-1-5-21-43-1005', 'Usuário')], 'Parcial'),
+      group('Suporte', sid(2001), [member('indireta', sid(1002)), member('Administradores', 'S-1-5-32-544', 'Group')]),
+      group('Geral', sid(2003), [member('comum', sid(1003))]),
+    ]))
+    const { batch, collection } = await loadCase(storedZip(files), null, () => {})
+    const { respond } = createInvestigation(batch.events, { ...summarizeEvents(batch), collection })
+    respond({ kind: 'view', token: 1, filters: emptyFilters, sequence: null })
+    const query = { kind: 'entities', token: 2, viewId: 1, offset: 0, limit: 16, search: '' } as const
+    expect(respond({ ...query, type: 'user' })).toMatchObject({ page: { total: 4, items: [
+      { label: 'direta', localAccount: true, administratorHosts: ['srv-demo'] },
+      { label: 'DOMINIO\\conta-remota', administratorHosts: ['srv-demo'] },
+      { label: 'indireta', localAccount: true, administratorHosts: ['srv-demo'] },
+      { label: 'comum', localAccount: true },
+    ] } })
+    const common = respond({ ...query, type: 'user', search: 'comum' })
+    if (common?.kind !== 'entities') throw new Error('Resposta inesperada da consulta de entidades.')
+    expect(common.page?.items[0]).not.toHaveProperty('administratorHosts')
+    expect(respond({ kind: 'entity', token: 3, viewId: 1, offset: 0, limit: 16, relationOffset: 0,
+      entity: { kind: 'group', key: JSON.stringify(['srv-demo', 's-1-5-32-544']), label: 'Administradores' },
+    })).toMatchObject({ history: { inventory: { total: 5, items: expect.arrayContaining([
+      expect.objectContaining({ detail: expect.stringContaining('Leitura parcial') }),
+      expect.objectContaining({ detail: expect.stringContaining('Grupo remoto') }),
+    ]) } } })
+  })
+
+  it('mostra contas, grupos e IPs do inventário sem atribuir eventos a eles', async () => {
+    const files = harvestFiles()
+    const snapshot = (Data: unknown[]) => JSON.stringify({ CapturedUtc: '2026-11-23T13:00:04Z', Data })
+    files.set('02_events/events.json', '[]')
+    files.set('01_volatile/usuarios-locais.json', snapshot([{ Name: 'conta-local', Domain: 'LAB', SID: 'S-1-5-21-42-1001' }]))
+    files.set('01_volatile/grupos-locais.json', snapshot([{ Name: 'Administradores', SID: 'S-1-5-32-544', Domain: 'BUILTIN' }]))
+    files.set('01_volatile/conexoes-tcp.json', snapshot([
+      { LocalAddress: '192.0.2.21', RemoteAddress: '198.51.100.25' }, { LocalAddress: '::', RemoteAddress: '0.0.0.0' },
+    ]))
+    files.set('01_volatile/rede.json', snapshot([{
+      IPv4Address: { CimInstanceProperties: [{ Name: 'IPAddress', Value: '192.0.2.21' }] },
+      IPv6Address: ['2001:db8::1'],
+    }]))
+    const { batch, collection } = await loadCase(storedZip(files), null, () => {})
+    const { respond } = createInvestigation(batch.events, { ...summarizeEvents(batch), collection })
+    const view = respond({ kind: 'view', token: 1, filters: { ...emptyFilters, period: [Date.parse('2026-11-23T12:00:00Z'), Date.parse('2026-11-23T13:00:00Z')] }, sequence: null })
+    expect(view).toMatchObject({ view: {
+      inventoryRankings: { users: { distinct: 1, items: [{ value: 'LAB\\conta-local', count: 1 }] },
+        ips: { distinct: 3, items: expect.arrayContaining([expect.objectContaining({ value: '192.0.2.21', count: 2,
+          entity: { kind: 'ip', key: '192.0.2.21', label: '192.0.2.21' } })]) } },
+      triage: { rankings: { ips: { unknown: { distinct: 0 } } } },
+    } })
+    const query = { kind: 'entities', token: 2, viewId: 1, offset: 0, limit: 16, search: '' } as const
+    const account = { kind: 'user', key: 's-1-5-21-42-1001', label: 'LAB\\conta-local' } as const
+    const group = { kind: 'group', key: JSON.stringify(['srv-demo', 's-1-5-32-544']), label: 'BUILTIN\\Administradores' } as const
+    expect(respond({ ...query, type: 'user', search: 'S-1-5-21-42-1001' })).toMatchObject({
+      page: { total: 1, items: [{ ...account, count: 0, inventoryCount: 1 }] },
+    })
+    expect(respond({ ...query, type: 'group' })).toMatchObject({ page: { items: [{ ...group, count: 0 }] } })
+    expect(respond({ ...query, type: 'ip' })).toMatchObject({ page: { total: 3, items: expect.arrayContaining([
+      expect.objectContaining({ label: '192.0.2.21', count: 0, inventoryCount: 2 }),
+      expect.objectContaining({ label: '198.51.100.25', count: 0, inventoryCount: 1 }),
+      expect.objectContaining({ label: '2001:db8::1', count: 0, inventoryCount: 1 }),
+    ]) } })
+    expect(respond({ kind: 'entity', token: 3, viewId: 1, entity: group, offset: 0, limit: 16, relationOffset: 0 })).toMatchObject({
+      history: { rows: { total: 0 }, inventory: { total: 1, items: [{ path: '01_volatile/grupos-locais.json',
+        detail: expect.stringContaining('Participação no grupo não informada') }] } },
+    })
+  })
+
   it('filtra softwares importados e entrega a versão na linha do inventário', async () => {
     const { batch, collection } = await loadCase(storedZip(harvestFiles()), null, () => {})
     const { respond } = createInvestigation(batch.events, { ...summarizeEvents(batch), collection })
-    respond({ kind: 'view', token: 1, filters: emptyFilters, sequence: null })
+    const filters = { ...emptyFilters, period: [Date.parse('2026-11-23T12:00:00Z'), Date.parse('2026-11-23T13:00:00Z')] as const }
+    respond({ kind: 'view', token: 1, filters, sequence: null })
     const query = { kind: 'inventory', token: 2, viewId: 1, offset: 0, limit: 16, sort: 'kind', type: 'software' } as const
     const result = respond({ ...query, search: '' })
     expect(result).toMatchObject({ kind: 'inventory', page: {
@@ -186,6 +311,30 @@ describe('ZIP forense do LogsHarvest', () => {
     if (result?.kind !== 'inventory') throw new Error('Resposta inesperada do worker')
     expect(result.page?.items[1]).not.toHaveProperty('version')
     expect(respond({ ...query, search: '2.4.1' })).toMatchObject({ page: { total: 1 } })
+    expect(respond({ ...query, type: 'process', search: '' })).toMatchObject({ page: { total: 0 } })
+    respond({ kind: 'view', token: 3, filters: { ...filters, hosts: ['outro-host'] }, sequence: null })
+    expect(respond({ ...query, viewId: 3, search: '' })).toMatchObject({ page: { total: 0 } })
+  })
+
+  it('indexa UserId como identidade registrada quando o evento não informa uma conta', async () => {
+    const files = harvestFiles()
+    const event = { TimeCreatedUtc: '2026-11-23T12:02:00Z', Platform: 'Windows', LogName: 'System', EventId: 104,
+      MachineName: 'host-teste', Account: '', UserId: 'S-1-5-18' }
+    files.set('02_events/events.json', JSON.stringify([
+      event, { ...event, Account: 'conta-teste', UserId: 'S-1-5-19' }, { ...event, UserId: '-' },
+    ]))
+    const { batch, collection } = await loadCase(storedZip(files), null, () => {})
+    const { respond } = createInvestigation(batch.events, { ...summarizeEvents(batch), collection })
+    respond({ kind: 'view', token: 1, filters: emptyFilters, sequence: null })
+    const query = { kind: 'entities', token: 2, viewId: 1, offset: 0, limit: 16, type: 'user', search: '' } as const
+    expect(respond(query)).toMatchObject({ page: { total: 2, items: [{ label: 'conta-teste' }, { label: 'S-1-5-18' }] } })
+    expect(respond({ kind: 'detail', token: 3, viewId: 1, id: '1', minutes: 10 })).toMatchObject({
+      detail: { event: { recordedUserId: 'S-1-5-18', user: null } },
+    })
+    expect(respond({ kind: 'view', token: 4, filters: { ...emptyFilters, user: 's-1-5-18' }, sequence: null }))
+      .toMatchObject({ view: { eventCount: 1, triage: { rankings: { recorded: { success: {
+        distinct: 1, items: [{ value: 'S-1-5-18', count: 1 }],
+      } } } } } })
   })
 
   it('analisa somente as séries preferidas e preserva os registros iguais da fonte original', async () => {

@@ -28,7 +28,7 @@ Ao reimportar os mesmos arquivos, na mesma ordem e no mesmo modo, o navegador po
 | ExtractorLog | Exportação TXT por blocos ou arquivos de eventos `events.csv` e `events.json` |
 | ZIP | Pacote de caso com manifesto, eventos e inventários no modo padrão |
 
-O limite de análise é de 16 MiB por arquivo. Arquivos de texto devem usar UTF-8 ou UTF-16 com BOM. O seletor reconhece arquivos HTML, cuja análise está em desenvolvimento. Em EVTX, o relatório apresenta os registros decodificados em JSON e indica falhas de leitura parcial quando há eventos recuperados.
+O limite de análise é de 16 MiB por arquivo. Arquivos de texto devem usar UTF-8 ou UTF-16 com BOM. Em EVTX, o relatório apresenta os registros decodificados em JSON e indica falhas de leitura parcial quando há eventos recuperados.
 
 ## Pacote de caso
 

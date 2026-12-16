@@ -16,18 +16,29 @@ export interface BrowsingPage extends CasePage<BrowsingRow> {
   browsers: string[]
 }
 
-export type EntityKind = 'user' | 'ip' | 'host' | 'process'
+export type EntityKind = 'user' | 'ip' | 'host' | 'process' | 'group'
 export interface EntityRef { kind: EntityKind; key: string; label: string }
 export interface EntitySummary extends EntityRef {
   count: number
   first: string | null
   last: string | null
   sourceCount: number
+  inventoryCount?: number
+  localAccount?: true
+  administratorHosts?: string[]
+}
+export interface EntityInventoryEvidence {
+  host?: string
+  collectedAt: string | null
+  path?: string
+  row?: number
+  detail: string
 }
 export interface EntityHistory {
   entity: EntitySummary
   relations: CasePage<EntityRef & { count: number }>
   rows: CasePage<EventRow>
+  inventory?: CasePage<EntityInventoryEvidence>
 }
 
 export const inventoryKinds = {

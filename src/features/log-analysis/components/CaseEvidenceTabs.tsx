@@ -1,13 +1,13 @@
-import { useDeferredValue, useMemo, useState } from 'react'
-import { inventoryKinds, type BrowsingFilter, type EntityKind, type EntityRef, type InventoryKind, type InventorySort } from '../model/case-evidence'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { inventoryKinds, type BrowsingFilter, type EntityKind, type EntityRef, type EntitySummary, type InventoryKind, type InventorySort } from '../model/case-evidence'
 import { categories } from '../model/investigation'
 import { useWorkerQuery, type QueryWorker } from './investigation-client'
 import { formatEventTime, formatTime, numbers } from './report-format'
 
 type EvidenceProps = { request: QueryWorker; viewId: number; zone: string; onEvent: (id: string) => void }
 const pageSize = 16
-const entityKinds: Record<EntityKind, string> = { user: 'Usuários', ip: 'IPs', host: 'Hosts', process: 'Processos' }
-const entityLabel: Record<EntityKind, string> = { user: 'Usuário', ip: 'IP', host: 'Host', process: 'Processo' }
+const entityKinds: Record<EntityKind, string> = { user: 'Usuários', group: 'Grupos locais', ip: 'IPs', host: 'Hosts', process: 'Processos' }
+const entityLabel: Record<EntityKind, string> = { user: 'Usuário', group: 'Grupo local', ip: 'IP', host: 'Host', process: 'Processo' }
 const card = 'import-card min-w-0 rounded-2xl p-4 sm:p-5'
 const tableRegion = 'mt-4 overflow-x-auto rounded-lg border border-slate-700 focus-visible:outline focus-visible:outline-teal-300'
 const link = 'text-left font-medium break-words [overflow-wrap:anywhere] text-teal-200 underline underline-offset-2'
@@ -170,11 +170,29 @@ function Sightings({ first, last, zone }: { first: string | null; last: string |
   return <span className="block"><span className="block">Primeiro {formatTime(first, zone)}</span><span className="block">Último {formatTime(last, zone)}</span></span>
 }
 
+function AccountStatus({ item }: { item: EntitySummary }) {
+  if (item.kind !== 'user' || !item.localAccount && !item.administratorHosts?.length) return null
+  return <p className="text-xs [overflow-wrap:anywhere] text-slate-300">
+    {item.localAccount && 'Conta local inventariada · '}
+    {item.administratorHosts?.length
+      ? <span className="font-medium text-amber-200">Administrador local em {item.administratorHosts.join(', ')}</span>
+      : 'Privilégio administrativo não confirmado'}
+  </p>
+}
+
+function ProcessOrigin({ item }: { item: EntitySummary }) {
+  if (item.kind !== 'process') return null
+  const origin = item.inventoryCount ? item.count ? 'Eventos e inventário' : 'Inventário' : 'Eventos'
+  return <p className="text-xs font-medium text-teal-200">{origin}</p>
+}
+
 function EntityDetail({ entity, viewId, request, zone, onEvent, onTimeline, onSelect }: EvidenceProps & {
   entity: EntityRef; onTimeline: (entity: EntityRef) => void; onSelect: (entity: EntityRef) => void
 }) {
   const [{ offset, relationOffset }, setPages] = useState({ offset: 0, relationOffset: 0 })
-  const command = useMemo(() => ({ kind: 'entity', viewId, entity, offset, relationOffset, limit: pageSize }) as const, [viewId, entity, offset, relationOffset])
+  const [inventoryOffset, setInventoryOffset] = useState(0)
+  const command = useMemo(() => ({ kind: 'entity', viewId, entity, offset, relationOffset, inventoryOffset, limit: pageSize }) as const,
+    [viewId, entity, offset, relationOffset, inventoryOffset])
   const { result, loading, error } = useWorkerQuery(request, command)
   const current = result?.viewId === viewId ? result : null
   const history = current?.history
@@ -184,12 +202,26 @@ function EntityDetail({ entity, viewId, request, zone, onEvent, onTimeline, onSe
     {current && history && <>
       <div className="flex flex-wrap justify-between gap-3 text-sm text-slate-200">
         <div>
-          <p>{numbers.format(history.entity.count)} registros · {numbers.format(history.entity.sourceCount)} fontes identificadas</p>
-          <Sightings first={history.entity.first} last={history.entity.last} zone={zone} />
+          <p>{numbers.format(history.entity.count)} eventos · {numbers.format(history.entity.sourceCount)} fontes de eventos</p>
+          <AccountStatus item={history.entity} />
+          <ProcessOrigin item={history.entity} />
+          {history.entity.count > 0 && <Sightings first={history.entity.first} last={history.entity.last} zone={zone} />}
         </div>
-        <button type="button" className="secondary-button self-start" onClick={() => onTimeline(entity)}>Ver na linha do tempo</button>
+        {history.entity.count > 0 && <button type="button" className="secondary-button self-start" onClick={() => onTimeline(entity)}>Ver na linha do tempo</button>}
       </div>
-      <div>
+      {history.inventory && <div>
+        <h4 className="font-semibold text-white">Observações no inventário</h4>
+        <ul className="mt-2 divide-y divide-slate-700 text-sm text-slate-200">
+          {history.inventory.items.map((item, index) => <li key={inventoryOffset + index} className="py-2 [overflow-wrap:anywhere]">
+            <p>{item.detail}</p>
+            <p className="text-xs text-slate-300">{item.host ?? 'Host desconhecido'} · Coleta {formatTime(item.collectedAt, zone)}</p>
+            {item.path && <p className="text-xs text-slate-300">{item.path}{item.row && ` · registro ${item.row}`}</p>}
+          </li>)}
+        </ul>
+        <Pagination label="Paginação das observações de inventário" offset={inventoryOffset} total={history.inventory.total}
+          pending={loading} onPage={setInventoryOffset} />
+      </div>}
+      {history.rows.total > 0 && <div>
         <h4 className="font-semibold text-white">Histórico em todas as fontes do recorte</h4>
         <div className={tableRegion} tabIndex={0} role="region" aria-label="Tabela do histórico da entidade">
           <table className="w-full min-w-[32rem] text-left text-sm">
@@ -208,8 +240,8 @@ function EntityDetail({ entity, viewId, request, zone, onEvent, onTimeline, onSe
           </table>
         </div>
         <Pagination label="Paginação do histórico" offset={current.offset} total={history.rows.total} pending={loading} onPage={(offset) => setPages({ offset, relationOffset })} />
-      </div>
-      <div>
+      </div>}
+      {history.rows.total > 0 && <div>
         <h4 className="font-semibold text-white">Entidades nos mesmos registros</h4>
         {history.relations.total ? <ul className="mt-2 space-y-1 text-sm text-slate-200">
           {history.relations.items.map((other) => <li key={other.kind + other.key}>
@@ -219,15 +251,16 @@ function EntityDetail({ entity, viewId, request, zone, onEvent, onTimeline, onSe
         </ul> : <p className="mt-2 text-sm text-slate-300">Nenhuma outra entidade identificada nos registros do recorte.</p>}
         <Pagination label="Paginação das relações" offset={current.relationOffset} total={history.relations.total} pending={loading}
           onPage={(relationOffset) => setPages({ offset, relationOffset })} />
-      </div>
+      </div>}
     </>}
   </div>
 }
 
-export function EntitiesTab({ request, viewId, zone, onEvent, onTimeline }: EvidenceProps & { onTimeline: (entity: EntityRef) => void }) {
+export function EntitiesTab({ request, viewId, zone, onEvent, onTimeline, entity, onEntityChange }: EvidenceProps & {
+  onTimeline: (entity: EntityRef) => void; entity: EntityRef | null; onEntityChange: (entity: EntityRef | null) => void
+}) {
   const [type, setType] = useState<EntityKind>('user')
   const [search, setSearch] = useState('')
-  const [entity, setEntity] = useState<EntityRef | null>(null)
   const [page, setPage] = useState({ viewId, offset: 0 })
   const deferred = useDeferredValue(search)
   const offset = page.viewId === viewId && deferred === search ? page.offset : 0
@@ -236,19 +269,20 @@ export function EntitiesTab({ request, viewId, zone, onEvent, onTimeline }: Evid
     [entity, viewId, offset, type, deferred])
   const { result, loading, error } = useWorkerQuery(request, command)
   const data = !loading && result?.viewId === viewId ? result.page : null
-  const select = (ref: EntityRef) => {
-    setEntity(ref)
-    requestAnimationFrame(() => document.getElementById('entity-detail-title')?.focus())
-  }
+  useEffect(() => {
+    if (entity) document.getElementById('entity-detail-title')?.focus()
+  }, [entity])
   return <section className={card} aria-labelledby="entities-title">
     <h2 id="entities-title" tabIndex={-1} className="text-lg font-semibold text-white">Explorar entidades</h2>
     {entity ? <>
       <button type="button" className={link + ' mt-2 text-sm'} onClick={() => {
-        setEntity(null)
+        setType(entity.kind)
+        onPage(0)
+        onEntityChange(null)
         requestAnimationFrame(() => document.getElementById('entities-title')?.focus())
       }}>Voltar à lista de entidades</button>
       <EntityDetail key={JSON.stringify([viewId, entity.kind, entity.key])} entity={entity} viewId={viewId} request={request}
-        zone={zone} onEvent={onEvent} onTimeline={onTimeline} onSelect={select} />
+        zone={zone} onEvent={onEvent} onTimeline={onTimeline} onSelect={onEntityChange} />
     </> : <>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <label className="text-xs text-slate-200">Tipo de entidade
@@ -264,10 +298,14 @@ export function EntitiesTab({ request, viewId, zone, onEvent, onTimeline }: Evid
       {!!data?.items.length && <ul className="mt-3 divide-y divide-slate-700">
         {data.items.map((item) => <li key={item.key} className="grid gap-1 py-2 text-sm text-slate-200 sm:grid-cols-[minmax(0,1fr)_auto]">
           <div className="min-w-0">
-            <button type="button" className={link} onClick={() => select(item)}>{item.label}</button>
-            <p className="text-xs">{numbers.format(item.count)} registros · {numbers.format(item.sourceCount)} fontes identificadas</p>
+            <button type="button" className={link} onClick={() => onEntityChange(item)}>{item.label}</button>
+            <AccountStatus item={item} />
+            <ProcessOrigin item={item} />
+            <p className="text-xs">{numbers.format(item.count)} eventos
+              {item.count > 0 && ` · ${numbers.format(item.sourceCount)} fontes de eventos`}
+              {!!item.inventoryCount && ` · ${numbers.format(item.inventoryCount)} no inventário`}</p>
           </div>
-          <div className="text-xs text-slate-300"><Sightings first={item.first} last={item.last} zone={zone} /></div>
+          {item.count > 0 && <div className="text-xs text-slate-300"><Sightings first={item.first} last={item.last} zone={zone} /></div>}
         </li>)}
       </ul>}
       {data && <Pagination label="Paginação das entidades" offset={offset} total={data.total} onPage={onPage} />}
