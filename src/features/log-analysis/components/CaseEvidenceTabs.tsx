@@ -148,7 +148,11 @@ export function InventoryTab({ request, viewId, zone, onEvent }: EvidenceProps) 
             <td className="max-w-56 p-3 break-words text-slate-200">
               {item.host ?? 'Host desconhecido'}
               <p className="mt-1 text-xs">Coleta {formatTime(item.collectedAt, zone)}</p>
-              {item.createdAt && <p className="text-xs">Criação {formatTime(item.createdAt, zone)}</p>}
+              {item.createdAt != null && <p className="text-xs">
+                {item.fields.AccountCreatedUtc ? 'Criação da conta' : 'Criação'} {formatTime(item.createdAt, zone)}
+                {item.fields.AccountCreationSource === 'Security/4720' && ' · Evento 4720'}
+                {item.fields.AccountCreationSource === 'ActiveDirectory/whenCreated' && ' · Active Directory'}
+              </p>}
               {item.updatedAt && <p className="text-xs">Alteração {formatTime(item.updatedAt, zone)}</p>}
             </td>
             <td className="max-w-80 space-y-2 p-3 break-words">

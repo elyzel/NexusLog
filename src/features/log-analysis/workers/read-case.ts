@@ -94,7 +94,7 @@ function readSnapshots(text: string, format: 'csv' | 'json' | 'txt', kind: strin
     const pick = (...keys: string[]) => keys.map((key) => attributes.get(key))
       .find((value): value is string => typeof value === 'string' && !!value.trim())?.trim()
     const collectedAt = parseTimestamp(pick('capturedutc', 'collectedat', 'capturedate', 'timestamp') ?? null, null).timestamp ?? fallbackDate
-    const createdAt = parseTimestamp(pick('createdat', 'createdutc', 'creationtime', 'creationdate', 'creationutc', 'createtime', 'processstarttime', 'starttime', 'installdate') ?? null, null).timestamp ?? undefined
+    const createdAt = parseTimestamp(pick('accountcreatedutc', 'createdat', 'createdutc', 'creationtime', 'creationdate', 'creationutc', 'createtime', 'processstarttime', 'starttime', 'installdate') ?? null, null).timestamp ?? undefined
     const updatedAt = parseTimestamp(pick('updatedat', 'updatedutc', 'lastwritetime', 'lastwriteutc', 'modifiedat', 'modifiedutc', 'lastmodified', 'mtime') ?? null, null).timestamp ?? undefined
     snapshots.push({
       kind, os: normalizeOs(pick('os', 'platform')) ?? context.os,

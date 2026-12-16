@@ -256,6 +256,29 @@ describe('ZIP forense do LogsHarvest', () => {
     ]) } } })
   })
 
+  it('mostra perfis de domínio do Windows como usuários observados no inventário', async () => {
+    const files = harvestFiles()
+    files.set('02_events/events.json', '[]')
+    files.set('01_volatile/perfis-usuarios.json', JSON.stringify({ CapturedUtc: '2026-11-23T13:00:04Z', Data: [
+      { Name: 'ana.perfil', Domain: 'LAB', SID: 'S-1-5-21-42-1001', AccountType: 'Domain', ProfilePath: 'C:\\Users\\ana.perfil', AccountCreatedUtc: '2021-05-10T14:30:00Z', AccountCreationSource: 'ActiveDirectory/whenCreated' },
+      { Name: 'local.perfil', Domain: 'HOST', SID: 'S-1-5-21-42-1003', AccountType: 'Local', AccountCreatedUtc: '2022-08-12T12:15:00Z', AccountCreationSource: 'Security/4720', AccountCreationRecordId: 123 },
+      { Name: null, Domain: null, SID: 'S-1-5-21-42-1002', AccountType: 'Unresolved', ProfilePath: 'C:\\Users\\offline' },
+    ] }))
+    const { batch, collection } = await loadCase(storedZip(files), null, () => {})
+    const { respond } = createInvestigation(batch.events, { ...summarizeEvents(batch), collection })
+    respond({ kind: 'view', token: 1, filters: emptyFilters, sequence: null })
+    const result = respond({ kind: 'entities', token: 2, viewId: 1, type: 'user', offset: 0, limit: 16, search: '' })
+    if (result?.kind !== 'entities') throw new Error('Resposta inesperada da consulta de entidades.')
+    expect(result.page?.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: 'LAB\\ana.perfil', count: 0, inventoryCount: 1 }),
+      expect.objectContaining({ label: 'S-1-5-21-42-1002', count: 0, inventoryCount: 1 }),
+    ]))
+    expect(result.page?.items.find((item) => item.label === 'LAB\\ana.perfil')?.localAccount).not.toBe(true)
+    expect(collection.snapshots.filter((item) => item.kind === 'perfis-usuarios').map((item) => item.createdAt)).toEqual([
+      '2021-05-10T14:30:00.000000000Z', '2022-08-12T12:15:00.000000000Z', undefined,
+    ])
+  })
+
   it('mostra contas, grupos e IPs do inventário sem atribuir eventos a eles', async () => {
     const files = harvestFiles()
     const snapshot = (Data: unknown[]) => JSON.stringify({ CapturedUtc: '2026-11-23T13:00:04Z', Data })

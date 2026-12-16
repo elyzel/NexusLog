@@ -127,6 +127,14 @@ function observedIp(value: string) {
   try { return new URL('http://[' + address + ']/').hostname !== '[::]' } catch { return false }
 }
 
+function accountCreationDetail(fields: Map<string, unknown>) {
+  const date = text(fields.get('accountcreatedutc'))
+  if (!date) return undefined
+  const source = text(fields.get('accountcreationsource'))
+  const origin = source === 'Security/4720' ? 'evento 4720' : source === 'ActiveDirectory/whenCreated' ? 'Active Directory' : ''
+  return 'Criação da conta ' + date + (origin ? ' (' + origin + ')' : '')
+}
+
 export function inventoryEntities(item: SnapshotItem): InventoryEntity[] {
   const kind = fold(item.kind).replace(/[_-]+/g, ' ').trim()
   const evidence = (detail: string): EntityInventoryEvidence => ({
@@ -135,6 +143,21 @@ export function inventoryEntities(item: SnapshotItem): InventoryEntity[] {
   if (/^(?:process|processes|processo|processos)$/.test(kind)) {
     const process = processSnapshot(item)
     return process ? [{ kind: 'process', label: process.label, process: process.process, evidence: evidence(process.detail) }] : []
+  }
+  if (kind === 'perfis usuarios') {
+    const fields = new Map(Object.entries(item.fields).map(([key, value]) => [key.toLowerCase(), value]))
+    const name = text(fields.get('name'))
+    const domain = text(fields.get('domain'))
+    const sid = text(fields.get('sid')).toUpperCase()
+    if (!name && !sid) return []
+    const label = name ? (domain ? domain + '\\' + name : name) : sid
+    const type = text(fields.get('accounttype'))
+    const accountType = type === 'Local' ? 'Conta local' : type === 'Domain' ? 'Conta de domínio'
+      : type === 'System' ? 'Conta de sistema' : type === 'External' ? 'Conta externa' : 'Conta não resolvida'
+    const detail = ['Perfil registrado no Windows', accountType, sid, text(fields.get('profilepath')), accountCreationDetail(fields)].filter(Boolean).join(' · ')
+    return [{ kind: 'user', label, sid: sid || undefined, evidence: evidence(detail),
+      ...(type === 'Local' ? { localAccount: true } : {}),
+    }]
   }
   if (/^(?:usuarios locais|local users|users|grupos locais|local groups)$/.test(kind)) {
     const fields = new Map(Object.entries(item.fields).map(([key, value]) => [key.toLowerCase(), value]))
@@ -152,7 +175,7 @@ export function inventoryEntities(item: SnapshotItem): InventoryEntity[] {
         : membership === 'Falhou' ? 'Falha ao ler os membros diretos' : 'Participação no grupo não informada neste inventário'
     const detail = [group ? 'Grupo local' : 'Conta local', sid,
       fields.get('disabled') === true ? 'Desativada' : undefined,
-      group ? membershipDetail : undefined,
+      group ? membershipDetail : accountCreationDetail(fields),
     ].filter(Boolean).join(' · ')
     return [{ kind: group ? 'group' : 'user', label, sid, evidence: evidence(detail),
       ...(group ? { members } : { localAccount: true }),
