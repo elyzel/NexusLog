@@ -6,7 +6,7 @@ Para aprender a interpretar o relatório com um caso fictício, siga o [guia pr�
 
 Selecione **Importar Logs Padrão** para logs gerais. Arrastar o arquivo para a área de importação também usa esse modo. Para arquivos exportados pelo Intelligent Log Extractor, selecione **Importar Logs do ExtractorLog**.
 
-O seletor aceita uma seleção múltipla no mesmo modo de importação. A seleção inteira tem limite de 64 MiB, inclusive para a soma dos dados descompactados, e até 512 arquivos. Cada arquivo avulso continua sujeito ao limite de 16 MiB.
+O seletor aceita uma seleção múltipla no mesmo modo de importação. A seleção inteira tem limite de 256 MiB, inclusive para a soma dos dados descompactados lidos para análise, e até 512 arquivos. Arquivos avulsos de log têm limite de 16 MiB.
 
 ### Configurar o fuso dos logs
 
@@ -32,7 +32,7 @@ O limite de análise é de 16 MiB por arquivo. Arquivos de texto devem usar UTF-
 
 ## Pacote de caso
 
-Use **Importar Logs Padrão** para abrir o ZIP. O pacote deve conter uma pasta `00_manifest/` na raiz do caso. A importação aceita uma pasta externa única quando o ZIP inclui a pasta do caso junto com o seu conteúdo. O ZIP pode ter até 64 MiB e 512 entradas. Para interpretar os dados, o NexusLog lê até 64 MiB descompactados no total e 16 MiB por entrada.
+Use **Importar Logs Padrão** para abrir o ZIP. O pacote deve conter uma pasta `00_manifest/` na raiz do caso. A importação aceita uma pasta externa única quando o ZIP inclui a pasta do caso junto com o seu conteúdo. O ZIP pode ter até 256 MiB e 512 entradas. Para interpretar os dados, o NexusLog lê até 256 MiB descompactados no total e 16 MiB por entrada.
 
 ### Pacotes forenses do LogsHarvest
 
@@ -40,7 +40,7 @@ O NexusLog usa `02_events/events.json` como fonte de eventos do sistema. Se falt
 
 A **Cobertura do caso** mostra o estado e o período solicitado no `case.json`, os resultados por etapa e as informações disponíveis de `log-coverage.json`. O **Inventário** usa os registros de `01_volatile` e o horário de captura informado em cada arquivo.
 
-Quando existe `00_manifest/SHA256SUMS.txt`, o NexusLog verifica todos os arquivos listados antes da análise. Um hash divergente ou um arquivo listado que esteja ausente impede a importação. Artefatos complementares de `03_raw/artifacts/` que estiverem fora da lista aparecem na cobertura como não verificados. Se o caso vier sem a lista, a cobertura informa que o SHA-256 está indisponível. A verificação aceita até 64 MiB por entrada e 512 MiB descompactados por ZIP.
+Quando existe `00_manifest/SHA256SUMS.txt`, o NexusLog verifica todos os arquivos listados antes da análise. Um hash divergente ou um arquivo listado que esteja ausente impede a importação. Artefatos complementares de `03_raw/artifacts/` que estiverem fora da lista aparecem na cobertura como não verificados. Se o caso vier sem a lista, a cobertura informa que o SHA-256 está indisponível. A verificação aceita até 256 MiB descompactados por arquivo e 512 MiB descompactados por ZIP.
 
 ### Convenções de leitura
 

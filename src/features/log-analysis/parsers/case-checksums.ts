@@ -1,4 +1,4 @@
-import { importLimits } from '../rules/config'
+import { bytesPerMiB, importLimits } from '../rules/config'
 import { casePath, readZipEntry, type ZipEntry } from './case-zip'
 import { decodeText } from './decode-text'
 import { LogImportError } from './records'
@@ -44,7 +44,8 @@ export async function verifyCaseChecksums(file: Blob, entries: CaseEntry[], chec
   for (const entry of listed) {
     const hash = expected.get(entry.relative)
     if (entry.size > importLimits.checksumFileBytes) {
-      throw new LogImportError(`O arquivo excede 64 MiB para verificação SHA-256: ${entry.relative}.`)
+      const limitMiB = importLimits.checksumFileBytes / bytesPerMiB
+      throw new LogImportError(`O arquivo excede ${limitMiB} MiB para verificação SHA-256: ${entry.relative}.`)
     }
     let bytes: Uint8Array<ArrayBuffer>
     try {

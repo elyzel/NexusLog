@@ -8,7 +8,7 @@ import type { CaseCollection } from '../model/collection'
 import type { ImportedFile, ImportRequest, TimeCommand } from '../model/import'
 import type { InvestigationRequest } from '../model/investigation'
 import { defaultTimeConfiguration, validTimeConfiguration, type TimeConfiguration } from '../model/temporal'
-import { importLimits } from '../rules/config'
+import { bytesPerMiB, importLimits } from '../rules/config'
 import { loadFile } from './check-file'
 
 const worker = self as DedicatedWorkerGlobalScope
@@ -16,16 +16,29 @@ let session: ReturnType<typeof createInvestigation> | undefined
 let loaded: { file: ImportedFile; batch: EventBatch; collection?: CaseCollection; time: ReturnType<typeof inspectTime> } | undefined
 let loading = false
 
+async function hashBytes(bytes: BufferSource) {
+  const hash = await crypto.subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
 async function fingerprint(files: File[], mode: ImportRequest['mode']) {
   try {
     const hashes: [string, string][] = []
+    const encoder = new TextEncoder()
     for (const file of files) {
-      const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
-      hashes.push([file.name, Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')])
+      // Preserve saved time preferences for files within the previous ZIP limit.
+      if (file.size <= 64 * bytesPerMiB) {
+        hashes.push([file.name, await hashBytes(await file.arrayBuffer())])
+        continue
+      }
+      const chunks: string[] = []
+      const chunkSize = 16 * bytesPerMiB
+      for (let start = 0; start < file.size; start += chunkSize) {
+        chunks.push(await hashBytes(await file.slice(start, start + chunkSize).arrayBuffer()))
+      }
+      hashes.push([file.name, 'chunks-v1:' + await hashBytes(encoder.encode(JSON.stringify(chunks)))])
     }
-    const identity = new TextEncoder().encode(JSON.stringify([mode ?? 'standard', ...hashes]))
-    const hash = await crypto.subtle.digest('SHA-256', identity)
-    return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')
+    return await hashBytes(encoder.encode(JSON.stringify([mode ?? 'standard', ...hashes])))
   } catch {
     return null
   }
@@ -62,7 +75,9 @@ async function importLogs(request: ImportRequest) {
     const files = [request.file, ...request.additionalFiles ?? []]
     const total = files.reduce((sum, file) => sum + file.size, 0)
     if (files.length > importLimits.archiveEntries || files.length > 1 && total > importLimits.expandedBytes) {
-      worker.postMessage({ type: 'error', message: 'A seleção excede o limite total de 64 MiB ou 512 arquivos.' })
+      worker.postMessage({ type: 'error',
+        message: `A seleção excede o limite total de ${importLimits.expandedBytes / bytesPerMiB} MiB ou ${importLimits.archiveEntries} arquivos.`,
+      })
       return
     }
     const combined = emptyBatch()

@@ -1,13 +1,13 @@
 const minute = 60_000
-const mib = 1024 * 1024
+export const bytesPerMiB = 1024 * 1024
 
 export const importLimits = {
-  fileBytes: 16 * mib,
-  archiveBytes: 64 * mib,
-  expandedBytes: 64 * mib,
+  fileBytes: 16 * bytesPerMiB,
+  archiveBytes: 256 * bytesPerMiB,
+  expandedBytes: 256 * bytesPerMiB,
   archiveEntries: 512,
-  checksumFileBytes: 64 * mib,
-  checksumExpandedBytes: 512 * mib,
+  checksumFileBytes: 256 * bytesPerMiB,
+  checksumExpandedBytes: 512 * bytesPerMiB,
 }
 
 export const ruleLimits = {

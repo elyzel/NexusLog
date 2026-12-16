@@ -1,4 +1,4 @@
-import { importLimits } from '../rules/config'
+import { bytesPerMiB, importLimits } from '../rules/config'
 import { LogImportError } from './records'
 
 export interface ZipEntry {
@@ -36,7 +36,9 @@ function directoryFooter(tail: DataView) {
 }
 
 export async function readZipDirectory(file: Blob) {
-  if (file.size > importLimits.archiveBytes) throw new LogImportError('O ZIP excede o limite de tamanho do pacote.')
+  if (file.size > importLimits.archiveBytes) {
+    throw new LogImportError(`O ZIP excede o limite de tamanho do pacote (${importLimits.archiveBytes / bytesPerMiB} MiB).`)
+  }
   const tailStart = Math.max(0, file.size - footerLength - 0xffff)
   const tail = new DataView(await file.slice(tailStart).arrayBuffer())
   const footer = directoryFooter(tail)
@@ -85,7 +87,7 @@ export async function readZipEntry(file: Blob, entry: ZipEntry, directoryOffset:
   if (entry.invalidPath) throw new LogImportError('O caminho da entrada no ZIP é inválido.')
   if (entry.flags & 1) throw new LogImportError('O arquivo no ZIP está protegido por senha.')
   if (entry.method !== 0 && entry.method !== 8) throw new LogImportError('Método de compressão incompatível. Use ZIP comum (Deflate ou sem compressão).')
-  if (entry.size > maxBytes) throw new LogImportError(`A entrada excede o limite de ${maxBytes / (1024 * 1024)} MiB por arquivo.`)
+  if (entry.size > maxBytes) throw new LogImportError(`A entrada excede o limite de ${maxBytes / bytesPerMiB} MiB por arquivo.`)
   if (entry.offset + localHeaderLength > directoryOffset) throw corrupt()
   const header = new DataView(await file.slice(entry.offset, entry.offset + localHeaderLength).arrayBuffer())
   if (header.getUint32(0, true) !== 0x04034b50 || header.getUint16(8, true) !== entry.method || (header.getUint16(6, true) & 1)) throw corrupt()

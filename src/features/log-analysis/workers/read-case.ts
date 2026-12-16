@@ -12,7 +12,7 @@ import { parseJson } from '../parsers/json'
 import { normalizeOs, type EventContext } from '../parsers/normalize'
 import { LogImportError, type RecordVisitor } from '../parsers/records'
 import { parseTimestamp } from '../parsers/timestamp'
-import { importLimits } from '../rules/config'
+import { bytesPerMiB, importLimits } from '../rules/config'
 
 type CaseEntry = ZipEntry & { relative: string }
 
@@ -210,7 +210,9 @@ export async function loadCase(file: File, timeZone: string | null, progress: (p
   let expanded = 0
   async function extract(entry: CaseEntry) {
     if (entry.size > importLimits.fileBytes) throw new LogImportError('A entrada excede o limite de 16 MiB por arquivo.')
-    if (expanded + entry.size > Math.min(expandedLimit, importLimits.expandedBytes)) throw new LogImportError('O limite total de dados descompactados foi atingido.')
+    if (expanded + entry.size > Math.min(expandedLimit, importLimits.expandedBytes)) {
+      throw new LogImportError(`O limite total de dados descompactados (${importLimits.expandedBytes / bytesPerMiB} MiB por importação) foi atingido.`)
+    }
     expanded += entry.size
     return readZipEntry(file, entry, directoryOffset)
   }
