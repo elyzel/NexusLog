@@ -10,7 +10,7 @@ O seletor aceita uma seleção múltipla no mesmo modo de importação. A seleç
 
 ### Configurar o fuso dos logs
 
-1. Se houver eventos com data e hora completas e sem fuso, o NexusLog abre **Configurar horários da importação** antes do relatório. Escolha um fuso de origem para todo o conjunto ou selecione **Configurar fontes individualmente** para indicar o fuso de cada grupo de arquivo, canal e host. A pesquisa aceita cidade, país, identificador IANA ou offset no horário da amostra daquela fonte.
+1. Se houver eventos com data e hora completas e sem fuso, o Traceback abre **Configurar horários da importação** antes do relatório. Escolha um fuso de origem para todo o conjunto ou selecione **Configurar fontes individualmente** para indicar o fuso de cada grupo de arquivo, canal e host. A pesquisa aceita cidade, país, identificador IANA ou offset no horário da amostra daquela fonte.
 2. Escolha o **Formato de exibição**. UTC é o padrão. **Mesmo fuso horário da origem** identifica o fuso de cada evento nas listas e nos detalhes. Gráficos, intervalos e filtros agregados continuam em UTC nesse modo.
 3. Em **Confirmar configuração temporal**, confira a conversão e as mudanças de data. Em caso de horário ambíguo, escolha a primeira ocorrência, a segunda ou mantenha o registro fora das análises temporais. Para horários inexistentes, confirme a exclusão temporal ou volte para verificar o fuso de origem. O registro bruto permanece disponível.
 4. Use **Aplicar e iniciar análise** para liberar o relatório. Use **Cancelar importação** e confirme para descartar o processo atual e voltar ao caso anterior, se houver.
@@ -32,15 +32,15 @@ O limite de análise é de 16 MiB por arquivo. Arquivos de texto devem usar UTF-
 
 ## Pacote de caso
 
-Use **Importar Logs Padrão** para abrir o ZIP. O pacote deve conter uma pasta `00_manifest/` na raiz do caso. A importação aceita uma pasta externa única quando o ZIP inclui a pasta do caso junto com o seu conteúdo. O ZIP pode ter até 256 MiB e 512 entradas. Para interpretar os dados, o NexusLog lê até 256 MiB descompactados no total e 16 MiB por entrada.
+Use **Importar Logs Padrão** para abrir o ZIP. O pacote deve conter uma pasta `00_manifest/` na raiz do caso. A importação aceita uma pasta externa única quando o ZIP inclui a pasta do caso junto com o seu conteúdo. O ZIP pode ter até 256 MiB e 512 entradas. Para interpretar os dados, o Traceback lê até 256 MiB descompactados no total e 16 MiB por entrada.
 
 ### Pacotes forenses do LogsHarvest
 
-O NexusLog usa `02_events/events.json` como fonte de eventos do sistema. Se faltar ou estiver ilegível, usa `events.csv` e, em seguida, `04_report/timeline.csv`. Visitas e downloads também usam uma representação por conjunto, com preferência pelo JSON. Os artefatos brutos ficam preservados no ZIP.
+O Traceback usa `02_events/events.json` como fonte de eventos do sistema. Se faltar ou estiver ilegível, usa `events.csv` e, em seguida, `04_report/timeline.csv`. Visitas e downloads também usam uma representação por conjunto, com preferência pelo JSON. Os artefatos brutos ficam preservados no ZIP.
 
 A **Cobertura do caso** mostra o estado e o período solicitado no `case.json`, os resultados por etapa e as informações disponíveis de `log-coverage.json`. O **Inventário** usa os registros de `01_volatile` e o horário de captura informado em cada arquivo.
 
-Quando existe `00_manifest/SHA256SUMS.txt`, o NexusLog verifica todos os arquivos listados antes da análise. Um hash divergente ou um arquivo listado que esteja ausente impede a importação. Artefatos complementares de `03_raw/artifacts/` que estiverem fora da lista aparecem na cobertura como não verificados. Se o caso vier sem a lista, a cobertura informa que o SHA-256 está indisponível. A verificação aceita até 256 MiB descompactados por arquivo e 512 MiB descompactados por ZIP.
+Quando existe `00_manifest/SHA256SUMS.txt`, o Traceback verifica todos os arquivos listados antes da análise. Um hash divergente ou um arquivo listado que esteja ausente impede a importação. Artefatos complementares de `03_raw/artifacts/` que estiverem fora da lista aparecem na cobertura como não verificados. Se o caso vier sem a lista, a cobertura informa que o SHA-256 está indisponível. A verificação aceita até 256 MiB descompactados por arquivo e 512 MiB descompactados por ZIP.
 
 ### Convenções de leitura
 

@@ -1,6 +1,6 @@
 # Configuração temporal dos logs
 
-O NexusLog separa o valor original, o instante UTC e a apresentação. O registro bruto e o campo `tsOriginal` preservam a evidência. `timestamp` e `tsUtc` representam o mesmo instante usado pelos índices, filtros, gráficos e regras. `timeStatus`, `timeZoneOriginal`, `timeZoneApplied` e `timeOffset` registram o resultado da interpretação. O fuso de exibição é uma configuração do caso.
+O Traceback separa o valor original, o instante UTC e a apresentação. O registro bruto e o campo `tsOriginal` preservam a evidência. `timestamp` e `tsUtc` representam o mesmo instante usado pelos índices, filtros, gráficos e regras. `timeStatus`, `timeZoneOriginal`, `timeZoneApplied` e `timeOffset` registram o resultado da interpretação. O fuso de exibição é uma configuração do caso.
 
 ## Arquivos e responsabilidades
 

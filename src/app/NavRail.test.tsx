@@ -60,6 +60,9 @@ function showReport({ findings = [finding], mobile = false, browsing = false, en
       currentReport.collection = { collectedAt: end, sources: [], snapshots: [
         { ...snapshot, kind: 'armazenamento', fields: { Name: 'E:\\', DriveFormat: 'NTFS', TotalSize: 64 * 2 ** 30 } },
         { ...snapshot, kind: 'discos-presentes', fields: { Name: 'SSD local', BusType: 'NVMe', SerialNumber: 'SSD-123' } },
+        { ...snapshot, kind: 'particoes', fields: { Name: 'Disco 0 / Partição 1', PartitionType: 'System', SizeBytes: 260 * 2 ** 20 } },
+        { ...snapshot, kind: 'sistema', fields: { Caption: 'Windows 11', Version: '10.0.26100' } },
+        { ...snapshot, kind: 'instalacoes-so', fields: { Name: 'Ubuntu', Volume: 'E:', State: 'Detected' } },
         { ...snapshot, kind: 'historico-armazenamento', observedAt: start,
           fields: { ...device, Source: 'Security/6416', RecordId: 55, ObservationKind: 'Recognized' },
           rawRef: { path: '01_volatile/historico-armazenamento.json', row: 1 } },
@@ -114,10 +117,18 @@ describe('navegação do relatório', () => {
     expect(tab('Visão geral').getAttribute('aria-selected')).toBe('true')
     expect(tab('Entidades').tabIndex).toBe(-1)
     expect(within(tab('Achados, 1 indício')).getByText('1')).toBeTruthy()
-    expect(rail().getByRole('link', { name: 'NexusLog · Visão geral' }).getAttribute('href')).toBe('#visao-geral')
+    expect(rail().getByRole('link', { name: 'Traceback · Visão geral' }).getAttribute('href')).toBe('#visao-geral')
     fireEvent.click(rail().getByRole('button', { name: 'Importar outro arquivo' }))
     expect(onImport).toHaveBeenCalledOnce()
     expect(within(screen.getByRole('region', { name: 'Filtros globais do caso' })).queryByRole('tablist')).toBeNull()
+  })
+
+  it('exibe o sistema ativo e a instalação detectada no Inventário', async () => {
+    window.history.replaceState(null, '', '#inventario')
+    showReport({ storage: true })
+    const inventory = within(await screen.findByRole('tabpanel', { name: 'Inventário' }))
+    expect(await inventory.findByText('Em execução na coleta')).toBeTruthy()
+    expect(await inventory.findByText('Instalação detectada · E:')).toBeTruthy()
   })
 
   it('explora as unidades e o histórico de armazenamento e abre o evento original', async () => {
@@ -126,6 +137,8 @@ describe('navegação do relatório', () => {
     const storage = within(screen.getByRole('tabpanel', { name: 'Armazenamento' }))
     expect(await storage.findByRole('button', { name: 'SSD local' })).toBeTruthy()
     expect(await storage.findByText('NTFS')).toBeTruthy()
+    expect(await storage.findByRole('heading', { name: 'Partições' })).toBeTruthy()
+    expect(await storage.findByText('Sem letra')).toBeTruthy()
     fireEvent.change(storage.getByRole('searchbox'), { target: { value: 'ssd-123' } })
     expect(await storage.findByText('Nenhum registro corresponde aos filtros.')).toBeTruthy()
     expect(storage.queryByText('NTFS')).toBeNull()

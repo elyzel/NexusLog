@@ -62,7 +62,7 @@ export function NavRail({ active, findings, onImport }: { active: ReportSection;
 
   return (
     <nav className="report-rail" aria-label="Seções do relatório">
-      <a className="report-rail__logo" href={'#' + overview.id} aria-label="NexusLog · Visão geral">
+      <a className="report-rail__logo" href={'#' + overview.id} aria-label="Traceback · Visão geral">
         <span><Activity size={20} strokeWidth={1.8} aria-hidden="true" /></span>
       </a>
       <div className="report-rail__tabs" role="tablist" aria-label="Abas do relatório" aria-orientation={horizontal ? 'horizontal' : 'vertical'}

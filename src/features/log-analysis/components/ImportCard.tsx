@@ -1,4 +1,4 @@
-import { AlertCircle, FileUp, ShieldCheck, Terminal, Upload } from 'lucide-react'
+import { AlertCircle, FileUp, Terminal, Upload } from 'lucide-react'
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { extractorFormats, logFormats, type ImportedFile, type ImportMode, type ImportRequest, type ImportUpdate, type TimeCommand } from '../model/import'
 import type { AnalysisReport } from '../model/log'
@@ -8,6 +8,7 @@ import { AnalysisResults } from './AnalysisResults'
 import { InvestigationWorkspace, type NarrativePin } from './InvestigationWorkspace'
 import { recordTime, restoreTime, type ReportTime } from './temporal-storage'
 import { TimezoneConfigurationWizard } from './TimezoneConfigurationWizard'
+import workerUrl from '../workers/import.worker?worker&url'
 
 type ImportState =
   | { status: 'idle'; notice?: string }
@@ -107,7 +108,7 @@ export function ImportCard() {
     if (activeWorker.current || activeWizard.current) return
     selectedRequest.current = request
     try {
-      const worker = new Worker(new URL('../workers/import.worker.ts', import.meta.url), { type: 'module' })
+      const worker = new Worker(workerUrl, { type: 'module' })
       activeWorker.current = worker
       setState({ status: 'checking', percent: 0 })
       worker.onmessage = (event: MessageEvent<ImportUpdate>) => {
@@ -332,14 +333,19 @@ export function ImportCard() {
               {checking ? (
                 <button type="button" className="secondary-button mt-5" onClick={cancelImport}>Cancelar</button>
               ) : (
-                <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-                  <button id="standard-picker" type="button" className="import-button" onClick={() => openPicker('standard')}>
-                    <Upload size={16} strokeWidth={2.2} aria-hidden="true" /> Importar Logs Padrão
-                  </button>
-                  <button type="button" className="secondary-button" onClick={() => openPicker('extractor')}>
-                    <Terminal size={16} aria-hidden="true" /> Importar Logs do ExtractorLog
-                  </button>
-                </div>
+                <>
+                  <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+                    <button id="standard-picker" type="button" className="import-button" onClick={() => openPicker('standard')}>
+                      <Upload size={16} strokeWidth={2.2} aria-hidden="true" /> Importar Logs Padrão
+                    </button>
+                    <button type="button" className="secondary-button" onClick={() => openPicker('extractor')}>
+                      <Terminal size={16} aria-hidden="true" /> Importar Logs do ExtractorLog
+                    </button>
+                  </div>
+                  <p className="mt-3 max-w-md text-center text-sm text-slate-300">
+                    O Traceback lê e analisa apenas os arquivos que você escolhe. Ele não coleta dados do seu dispositivo nem envia os arquivos a servidores.
+                  </p>
+                </>
               )}
 
               {state.status === 'error' && (
@@ -361,10 +367,6 @@ export function ImportCard() {
             </div>
           </section>
 
-          <p className="mt-5 flex items-center justify-center gap-2 text-center text-xs text-slate-400 sm:text-sm">
-            <ShieldCheck size={16} className="shrink-0 text-teal-300" aria-hidden="true" />
-            Processamento local, sem envio de arquivos.
-          </p>
         </div>
       )}
       {wizard && <TimezoneConfigurationWizard profile={wizard.profile} initial={wizard.initial} previous={wizard.previous}

@@ -7,7 +7,7 @@ import { lookupKey } from './entities'
 import { snapshotFields } from './inventory'
 
 const storageTypes = new Map<string, StorageType>([
-  ['armazenamento', 'volume'], ['discos-presentes', 'disk'], ['historico-armazenamento', 'history'],
+  ['armazenamento', 'volume'], ['discos-presentes', 'disk'], ['particoes', 'partition'], ['historico-armazenamento', 'history'],
 ])
 const unknown = 'Não informado'
 const time = (value?: string | null) => Date.parse(value ?? '')
@@ -73,7 +73,7 @@ export function buildStorage(items: SnapshotItem[], events: LogEvent[]) {
     group.push(entry)
     if (host && device) groups.set(groupKey, group)
     byId.set(id, group)
-    const fieldsToSearch = [name, device, item.host, bus, observation, source, fields.serialnumber, fields.recordid, fields.disknumber]
+    const fieldsToSearch = [name, device, item.host, bus, observation, source, fields.serialnumber, fields.recordid, fields.disknumber, fields.partitiontype, fields.partitionnumber, fields.driveletter]
     entries.push({ ...entry, search: lookupKey(fieldsToSearch.join(' ')) })
   }
 

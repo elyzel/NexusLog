@@ -19,7 +19,6 @@ export default defineConfig(({ command }) => ({
     {
       name: 'nexuslog-content-security-policy',
       transformIndexHtml(html: string) {
-        const connect = command === 'serve' ? "'self'" : "'none'"
         const policy = [
           "default-src 'none'",
           `script-src 'self'${command === 'serve' ? " 'unsafe-inline'" : ''}`,
@@ -27,7 +26,7 @@ export default defineConfig(({ command }) => ({
           "img-src 'self' data:",
           "font-src 'self'",
           "worker-src 'self'",
-          `connect-src ${connect}`,
+          "connect-src 'self'",
           "base-uri 'none'",
           "form-action 'none'",
         ].join('; ')

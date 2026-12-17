@@ -1,13 +1,13 @@
 @echo off
 setlocal
 cd /d "%~dp0" || (
-  echo Nao foi possivel abrir a pasta do NexusLog.
+  echo Nao foi possivel abrir a pasta do Traceback.
   pause
   exit /b 1
 )
 
 if not exist "node_modules\vite\bin\vite.js" (
-  echo As dependencias do NexusLog ainda precisam ser instaladas. Consulte o README.md.
+  echo As dependencias do Traceback ainda precisam ser instaladas. Consulte o README.md.
   pause
   exit /b 1
 )
@@ -41,7 +41,7 @@ if /i "%~1"=="--no-open" set "NEXUSLOG_OPEN_OPTION=--no-open"
 set "NEXUSLOG_EXIT=%errorlevel%"
 if "%NEXUSLOG_EXIT%"=="1" (
   echo.
-  echo O NexusLog nao conseguiu iniciar. Confira o erro acima.
+  echo O Traceback nao conseguiu iniciar. Confira o erro acima.
 )
 if not "%NEXUSLOG_EXIT%"=="0" (
   pause

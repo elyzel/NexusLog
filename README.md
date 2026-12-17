@@ -1,6 +1,6 @@
-# NexusLog
+# Traceback
 
-O NexusLog é uma aplicação web para investigar arquivos de log no navegador. O relatório reúne uma linha do tempo, os usuários, IPs e hosts mais frequentes, e os indícios detectados com seus registros de evidência.
+O Traceback é uma aplicação web para investigar arquivos de log no navegador. O relatório reúne uma linha do tempo, os usuários, IPs e hosts mais frequentes, e os indícios detectados com seus registros de evidência.
 
 ## Início rápido
 
@@ -11,7 +11,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Abra o endereço exibido pelo Vite. No Windows, após a instalação, também é possível iniciar o aplicativo com [Abrir NexusLog.cmd](Abrir%20NexusLog.cmd).
+Abra o endereço exibido pelo Vite. No Windows, após a instalação, também é possível iniciar o Traceback com [Abrir NexusLog.cmd](Abrir%20NexusLog.cmd).
 
 Para experimentar o relatório, selecione **Importar Logs Padrão** e abra [windows-suspeito.csv](fixtures/analysis/windows-suspeito.csv).
 

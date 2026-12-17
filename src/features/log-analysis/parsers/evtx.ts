@@ -12,7 +12,7 @@ export async function prepareEvtx(bytes: Uint8Array) {
   try {
     await init({ module_or_path: wasmUrl })
   } catch {
-    throw new LogImportError('Não foi possível iniciar o leitor EVTX no navegador. Recarregue o NexusLog e tente de novo.')
+    throw new LogImportError('Não foi possível iniciar o leitor EVTX no navegador. Recarregue o Traceback e tente de novo.')
   }
 
   return (visit: RecordVisitor) => {

@@ -9,7 +9,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173/`. No Windows, após instalar as dependências, execute [Abrir NexusLog.cmd](../Abrir%20NexusLog.cmd). O atalho prepara e serve uma build local. Use o endereço **Local** exibido no terminal se o navegador não abrir automaticamente. O atalho escolhe outra porta se a padrão estiver ocupada e reutiliza uma sessão iniciada pelo próprio atalho. Mantenha a janela do terminal aberta enquanto usa a aplicação. Para acompanhar alterações no código em tempo real, use `pnpm dev`.
+Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173/`. No Windows, após instalar as dependências, abra o Traceback com [Abrir NexusLog.cmd](../Abrir%20NexusLog.cmd). O atalho prepara e serve uma build local. Use o endereço **Local** exibido no terminal se o navegador não abrir automaticamente. O atalho escolhe outra porta se a padrão estiver ocupada e reutiliza uma sessão iniciada pelo próprio atalho. Mantenha a janela do terminal aberta enquanto usa a aplicação. Para acompanhar alterações no código em tempo real, use `pnpm dev`.
 
 ## Validar alterações
 

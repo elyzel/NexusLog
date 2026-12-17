@@ -241,10 +241,91 @@
   color: #8df4e3;
 }
 
-.local-status {
-  border: 1px solid #284a4d;
-  background: #10282c;
-  color: #9bead9;
+@font-face {
+  font-family: 'Chakra Petch';
+  src: url('../assets/fonts/chakra-petch-700-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+.brand-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  background:
+    radial-gradient(ellipse at center, #0a172200 20%, #020910db 100%),
+    linear-gradient(#78c2bf12 1px, transparent 1px),
+    linear-gradient(90deg, #78c2bf12 1px, transparent 1px),
+    #0a1722;
+  background-size: auto, 32px 32px, 32px 32px, auto;
+  transition: opacity 300ms ease;
+}
+
+.brand-intro[data-leaving='true'] { opacity: 0; }
+
+.brand-intro__logo {
+  font-family: 'Chakra Petch', ui-monospace, monospace;
+  font-weight: 700;
+  font-size: clamp(2.25rem, 12vw, 8rem);
+  line-height: 1;
+  color: #e8fbfb;
+}
+
+.brand-intro__accent {
+  color: #3df5c0;
+  text-shadow: 0 0 0.35em #3df5c06b;
+}
+
+.brand-intro__accent[data-cursor='true'] {
+  animation: brand-cursor 850ms steps(1, end) infinite;
+}
+
+.brand-intro__tagline {
+  margin: 1rem 0 0;
+  color: #c7e4e7;
+  font-size: clamp(0.65rem, 2.3vw, 0.9rem);
+  letter-spacing: 0.2em;
+  text-align: center;
+  animation: brand-tagline 600ms ease 750ms both;
+}
+
+.brand-intro__scan {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: #3df5c0;
+  box-shadow: 0 0 20px #3df5c0;
+  pointer-events: none;
+  animation: brand-scan 1100ms linear both;
+}
+
+.brand-intro[data-static='true'] .brand-intro__tagline,
+.brand-intro[data-static='true'] .brand-intro__accent { animation: none; }
+
+@keyframes brand-cursor {
+  0%, 100% { opacity: 1; }
+  58% { opacity: 0; }
+}
+
+@keyframes brand-tagline { from { opacity: 0; } to { opacity: 1; } }
+@keyframes brand-scan {
+  0% { left: -3px; }
+  99% { opacity: 1; }
+  100% { left: 100%; opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-intro { transition: none; }
+  .brand-intro__scan { display: none; }
+  .brand-intro .brand-intro__accent, .brand-intro .brand-intro__tagline { animation: none; }
 }
 
 .headline-accent {

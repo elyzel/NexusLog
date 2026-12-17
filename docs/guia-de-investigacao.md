@@ -1,6 +1,6 @@
-# Guia prático de investigação no NexusLog
+# Guia prático de investigação no Traceback
 
-Use este guia para entender o que o NexusLog analisou, verificar a origem de um achado e registrar uma conclusão que outra pessoa consiga conferir. Para acompanhar com dados fictícios, importe o [pacote de treino](../fixtures/analysis/fase5-caso-inventario.zip).
+Use este guia para entender o que o Traceback analisou, verificar a origem de um achado e registrar uma conclusão que outra pessoa consiga conferir. Para acompanhar com dados fictícios, importe o [pacote de treino](../fixtures/analysis/fase5-caso-inventario.zip).
 
 ## 1. Confira o que entrou na análise
 
@@ -26,7 +26,7 @@ Os filtros globais se acumulam. Comece com host e período e acrescente usuário
 
 ## 3. Leia um registro e confira o vínculo
 
-Na **Linha do tempo**, abra o evento que sustenta o achado. **Registro bruto** mostra o conteúdo lido da fonte. **Ver JSON normalizado** mostra como o NexusLog interpretou e organizou os campos. Se os dois parecerem divergir, registre a diferença e consulte a origem antes de concluir.
+Na **Linha do tempo**, abra o evento que sustenta o achado. **Registro bruto** mostra o conteúdo lido da fonte. **Ver JSON normalizado** mostra como o Traceback interpretou e organizou os campos. Se os dois parecerem divergir, registre a diferença e consulte a origem antes de concluir.
 
 | Campo | Como interpretar |
 | --- | --- |

@@ -45,7 +45,7 @@ export const inventoryKinds = {
   process: 'Processos', service: 'Serviços', task: 'Tarefas agendadas', registry: 'Registro',
   tcp: 'Conexões TCP', user: 'Usuários locais', wmi: 'WMI', cron: 'Crontab',
   timer: 'Timers', unit: 'Unidades systemd', software: 'Softwares instalados',
-  storage: 'Unidades presentes', storageHistory: 'Histórico de armazenamento', other: 'Outros snapshots',
+  os: 'Sistemas operacionais', storage: 'Unidades presentes', storageHistory: 'Histórico de armazenamento', other: 'Outros snapshots',
 }
 export type InventoryKind = keyof typeof inventoryKinds
 export type InventorySort = 'signals' | 'kind' | 'host' | 'time'
@@ -64,7 +64,7 @@ export const storageObservations: Readonly<Record<string, string>> = {
   FirstInstall: 'Primeira instalação', LastArrival: 'Última chegada', LastRemoval: 'Última remoção',
   Recognized: 'Reconhecido pelo Windows', Registered: 'Registrado no Windows',
 }
-export type StorageType = 'disk' | 'volume' | 'history'
+export type StorageType = 'disk' | 'volume' | 'partition' | 'history'
 export interface StorageFilters { search: string; bus: string; source: string; observation: string }
 export interface StorageEntry {
   id: number

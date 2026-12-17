@@ -49,7 +49,7 @@ async function startServer() {
   const cache = dirname(portFile)
   await mkdir(cache, { recursive: true })
   const cacheRoot = await realpath(cache)
-  if (cacheRoot !== join(root, '.cache')) throw new Error('A pasta .cache deve ficar dentro do projeto NexusLog.')
+  if (cacheRoot !== join(root, '.cache')) throw new Error('A pasta .cache deve ficar dentro do projeto Traceback.')
   const outDir = await mkdtemp(join(cacheRoot, 'nexuslog-site-'))
   const config = { root, configLoader: 'runner', build: { outDir, emptyOutDir: false } }
   process.on('exit', () => {
@@ -60,7 +60,7 @@ async function startServer() {
   })
   process.once('SIGINT', () => process.exit(0))
   process.once('SIGTERM', () => process.exit(0))
-  console.log('  Preparando o NexusLog. Aguarde o endereco Local...')
+  console.log('  Preparando o Traceback. Aguarde o endereco Local...')
   await build({ ...config, logLevel: 'warn' })
   const server = await preview({
     ...config,
@@ -89,9 +89,9 @@ async function startServer() {
 try {
   const running = await findRunningUrl()
   const url = running ?? await startServer()
-  console.log(`\n  NexusLog ${running ? 'já está em execução' : 'iniciado'}.`)
+  console.log(`\n  Traceback ${running ? 'já está em execução' : 'iniciado'}.`)
   console.log(`  Local: ${url}`)
-  if (!running) console.log('  Mantenha esta janela aberta enquanto usa o NexusLog.')
+  if (!running) console.log('  Mantenha esta janela aberta enquanto usa o Traceback.')
   if (!noOpen && !await openBrowser(url)) {
     console.log('  O navegador não abriu automaticamente. Copie o endereço Local acima.')
     if (running) process.exitCode = 2

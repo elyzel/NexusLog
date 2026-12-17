@@ -4,9 +4,9 @@ import { Pagination, QueryState, pageSize } from './CaseEvidenceTabs'
 import { useWorkerQuery, type QueryWorker } from './investigation-client'
 import { formatTime, numbers } from './report-format'
 
-const labels = { disk: 'Discos físicos', volume: 'Volumes montados', history: 'Registros de mídias removíveis' }
+const labels = { disk: 'Discos físicos', volume: 'Volumes montados', partition: 'Partições', history: 'Registros de mídias removíveis' }
 const emptyFilters: StorageFilters = { search: '', bus: '', source: '', observation: '' }
-const emptyOffsets = { disk: 0, volume: 0, history: 0 }
+const emptyOffsets = { disk: 0, volume: 0, partition: 0, history: 0 }
 const fieldLabel = 'text-xs text-slate-200'
 const deviceLink = 'text-left font-medium text-teal-200 underline underline-offset-2 [overflow-wrap:anywhere]'
 type StorageProps = { request: QueryWorker; viewId: number; zone: string; onEvent: (id: string) => void }
@@ -37,7 +37,7 @@ function StorageTable({ type, page, loading, error, offset, zone, onPage, onDevi
           <thead className="bg-slate-900 text-slate-200"><tr>
             <th scope="col" className="p-3">Unidade</th>
             <th scope="col" className="p-3">Host</th>
-            <th scope="col" className="p-3">{history ? 'Observação e fonte' : type === 'disk' ? 'Barramento e capacidade' : 'Sistema de arquivos e capacidade'}</th>
+            <th scope="col" className="p-3">{history ? 'Observação e fonte' : type === 'disk' ? 'Barramento e capacidade' : type === 'partition' ? 'Tipo e capacidade' : 'Sistema de arquivos e capacidade'}</th>
             <th scope="col" className="p-3">{history ? 'Data observada' : 'Data da coleta'}</th>
           </tr></thead>
           <tbody className="divide-y divide-slate-700 text-slate-200">
@@ -61,8 +61,14 @@ function StorageTable({ type, page, loading, error, offset, zone, onPage, onDevi
                     <p className="text-xs text-slate-300">{entry.source}{entry.bus !== 'Não informado' && ' · ' + entry.bus}</p>
                     <EventAction entry={entry} onEvent={onEvent} />
                   </> : <>
-                    <p>{type === 'disk' ? entry.bus : String(fields.FileSystem ?? fields.DriveFormat ?? 'Não informado')}</p>
+                    <p>{type === 'disk' ? entry.bus : String(type === 'partition' ? fields.PartitionType ?? 'Não informado' : fields.FileSystem ?? fields.DriveFormat ?? 'Não informado')}</p>
                     <p className="text-xs text-slate-300">{storageSize(fields.SizeBytes ?? fields.TotalSize)}</p>
+                    {type === 'partition' && <p className="text-xs text-slate-300">
+                      {typeof fields.DriveLetter === 'string' && fields.DriveLetter ? fields.DriveLetter + ':' : 'Sem letra'}
+                      {fields.IsSystem === true && ' · Sistema'}
+                      {fields.IsBoot === true && ' · Inicialização'}
+                      {fields.IsHidden === true && ' · Oculta'}
+                    </p>}
                   </>}</td>
                   <td className="p-3">{undated ? 'Sem data' : formatTime(history ? item.observedAt ?? null : item.collectedAt, zone)}</td>
                 </tr>
@@ -139,7 +145,11 @@ export function StorageTab({ active, request, viewId, zone, onEvent }: StoragePr
     ? ({ kind: 'storage', viewId, type: 'volume', filters: deferred, offset: offsets.volume, limit: pageSize }) as const
     : null, [active, device, history, viewId, deferred, offsets.volume])
   const query = useWorkerQuery(request, primary)
+  const partitions = useMemo(() => active && !device && !history
+    ? ({ kind: 'storage', viewId, type: 'partition', filters: deferred, offset: offsets.partition, limit: pageSize }) as const
+    : null, [active, device, history, viewId, deferred, offsets.partition])
   const volumeQuery = useWorkerQuery(request, volumes)
+  const partitionQuery = useWorkerQuery(request, partitions)
   const facets = query.result?.viewId === viewId ? query.result.page : null
   const changeFilter = (key: keyof StorageFilters, value: string) => {
     setFilters((current) => ({ ...current, [key]: value }))
@@ -181,6 +191,7 @@ export function StorageTab({ active, request, viewId, zone, onEvent }: StoragePr
       </div>
       {renderTable(primaryType, query)}
       {!history && renderTable('volume', volumeQuery)}
+      {!history && (partitionQuery.result?.page?.total || partitionQuery.error) ? renderTable('partition', partitionQuery) : null}
     </>}
   </section>
 }

@@ -1,6 +1,6 @@
 # Arquitetura
 
-O NexusLog usa React e TypeScript com Vite. O site é distribuído como arquivos estáticos. A leitura dos logs, a análise e a apresentação do relatório acontecem no navegador.
+O Traceback usa React e TypeScript com Vite. O site é distribuído como arquivos estáticos. A leitura dos logs, a análise e a apresentação do relatório acontecem no navegador.
 
 ## Estrutura do repositório
 
@@ -32,6 +32,8 @@ Os arquivos de teste ficam junto aos módulos que exercitam. Os arquivos de exem
 ## Shell e navegação
 
 [AppShell](../src/app/AppShell.tsx) organiza o cabeçalho e a área principal. Depois da importação, [NavRail](../src/app/NavRail.tsx) acrescenta a navegação do relatório à esquerda. Em telas abaixo de 768 px, a navegação ocupa uma barra inferior fixa. O shell reserva espaço para a barra de acordo com a largura da tela.
+
+[BrandIntro](../src/app/BrandIntro.tsx) exibe a abertura uma vez por sessão de aba. A abertura solicita ao navegador que baixe o worker e o WebAssembly em segundo plano. A política do documento permite conexões apenas à própria origem, e a análise começa quando o usuário importa um arquivo. A fonte da abertura está em [src/assets/fonts](../src/assets/fonts/), com licença OFL.
 
 O array `reportSections` define os rótulos, ícones, hashes e vínculos entre as abas e seus painéis. O estado da aba vem do hash e acompanha a navegação de histórico pelo navegador. Os filtros globais e o período permanecem em `InvestigationWorkspace` durante a alternância entre os painéis.
 

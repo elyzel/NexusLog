@@ -7,7 +7,7 @@ import { windowsChannel } from '../rules/windows-source'
 import { eventEntities, ipKey, lookupKey, processKey, type EntityRecord } from './entities'
 
 const types: [InventoryKind, RegExp][] = [
-  ['storageHistory', /^historico armazenamento$/], ['storage', /^(?:armazenamento|discos presentes)$/],
+  ['os', /^(?:sistema|instalacoes so)$/], ['storageHistory', /^historico armazenamento$/], ['storage', /^(?:armazenamento|discos presentes)$/],
   ['software', /^(?:softwares?|installed software|softwares? instalados?)$/],
   ['process', /\b(?:process(?:es)?|processos?)\b/], ['service', /\b(?:services?|servicos?)\b/],
   ['task', /\b(?:tasks?|tarefas?)\b/], ['registry', /\b(?:registry|registros?|autoruns?|run(?:once)?)\b/],
@@ -106,7 +106,9 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
   for (const item of items) {
     const host = lookupKey(item.host)
     if (filters.tactic || hosts.size && !hosts.has(host)) continue
-    const kind = types.find(([, pattern]) => pattern.test(fold(item.kind).replace(/[_-]/g, ' ')))?.[0] ?? 'other'
+    const snapshotKind = fold(item.kind).replace(/[_-]/g, ' ')
+    const kind = types.find(([type, pattern]) => pattern.test(snapshotKind)
+      && (type !== 'os' || snapshotKind !== 'sistema' || typeof item.fields.Caption === 'string'))?.[0] ?? 'other'
     const fields = snapshotFields(item)
     const identity = field(fields, 'username', 'user', 'accountname', 'account', 'owner', 'sid', 'userid', 'usersid', 'securityidentifier',
       ...(kind === 'user' ? ['name'] : []))
@@ -115,8 +117,8 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
     const pidText = field(fields, 'pid', 'processid', 'id')
     const pidValue = /^(?:\d+|0x[\da-f]+)$/i.test(pidText) ? Number(pidText) : NaN
     const pid = Number.isSafeInteger(pidValue) ? pidValue : undefined
-    const name = field(fields, 'displayname', 'servicename', 'taskname', 'username', 'unit', 'name', 'entry', 'consumer', 'filter', 'deviceinstanceid') || peer || image || item.kind
-    const version = kind === 'software' ? field(fields, 'displayversion', 'installedversion', 'version') : ''
+    const name = field(fields, 'displayname', 'servicename', 'taskname', 'username', 'unit', 'name', 'entry', 'consumer', 'filter', 'deviceinstanceid', 'caption') || peer || image || item.kind
+    const version = kind === 'software' || kind === 'os' ? field(fields, 'displayversion', 'installedversion', 'version') : ''
     const captured = timeOf(item.collectedAt)
     const remote = host && peer && lastBefore(auth.get(key(host, ipKey(peer))), captured)
     const actionAliases = kind === 'service' ? ['servicename', 'name'] : kind === 'task' ? ['taskname', 'name'] : ['sid', 'username', 'user', 'name']
@@ -141,7 +143,7 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
       && !/^udp[46]?$/i.test(field(fields, 'protocol', 'proto'))
     // Installed software describes the host at capture time, independently of the event window.
     const filterDates = kind === 'storageHistory' && item.observedAt ? [timeOf(item.observedAt)] : dates
-    if (kind !== 'software' && kind !== 'storage' && filters.period
+    if (kind !== 'software' && kind !== 'os' && kind !== 'storage' && filters.period
       && !filterDates.some((date) => within(date, filters.period!)) && !change && !(isTcp && remote)) continue
     const signals: InventoryEntry['signals'] = []
     const add = (title: string, detail: string, event?: EntityRecord) => signals.push({ title, detail, eventId: event?.row.id })

@@ -1,6 +1,6 @@
 # Publicação na Vercel
 
-O NexusLog é publicado na raiz do domínio como um site estático. O build inclui o Web Worker e o WebAssembly do leitor EVTX. A versão atual pode ser publicada sem variáveis de ambiente ou serviços de backend.
+O Traceback é publicado na raiz do domínio como um site estático. O build inclui o Web Worker e o WebAssembly do leitor EVTX. A versão atual pode ser publicada sem variáveis de ambiente ou serviços de backend.
 
 ## Importar o projeto
 
