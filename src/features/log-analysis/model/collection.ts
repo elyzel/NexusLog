@@ -9,6 +9,7 @@ export interface SnapshotItem {
   fields: Record<string, unknown>
   createdAt?: string
   updatedAt?: string
+  observedAt?: string
   rawRef?: { path: string; row: number }
 }
 

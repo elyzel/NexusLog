@@ -44,7 +44,8 @@ export interface EntityHistory {
 export const inventoryKinds = {
   process: 'Processos', service: 'Serviços', task: 'Tarefas agendadas', registry: 'Registro',
   tcp: 'Conexões TCP', user: 'Usuários locais', wmi: 'WMI', cron: 'Crontab',
-  timer: 'Timers', unit: 'Unidades systemd', software: 'Softwares instalados', other: 'Outros snapshots',
+  timer: 'Timers', unit: 'Unidades systemd', software: 'Softwares instalados',
+  storage: 'Unidades presentes', storageHistory: 'Histórico de armazenamento', other: 'Outros snapshots',
 }
 export type InventoryKind = keyof typeof inventoryKinds
 export type InventorySort = 'signals' | 'kind' | 'host' | 'time'
@@ -57,6 +58,28 @@ export interface InventoryEntry {
 }
 export interface InventoryPage extends CasePage<InventoryEntry> {
   kinds: { kind: InventoryKind; label: string }[]
+}
+
+export const storageObservations: Readonly<Record<string, string>> = {
+  FirstInstall: 'Primeira instalação', LastArrival: 'Última chegada', LastRemoval: 'Última remoção',
+  Recognized: 'Reconhecido pelo Windows', Registered: 'Registrado no Windows',
+}
+export type StorageType = 'disk' | 'volume' | 'history'
+export interface StorageFilters { search: string; bus: string; source: string; observation: string }
+export interface StorageEntry {
+  id: number
+  type: StorageType
+  name: string
+  item: SnapshotItem
+  bus: string
+  source: string
+  observation: string
+  eventId?: string
+}
+export interface StoragePage extends CasePage<StorageEntry> {
+  buses: string[]
+  sources: string[]
+  observations: string[]
 }
 
 export interface AuditObservation {

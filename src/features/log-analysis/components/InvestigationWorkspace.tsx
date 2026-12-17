@@ -6,6 +6,7 @@ import { displayTimeZone } from '../model/temporal'
 import type { EventCategory, Finding } from '../model/log'
 import type { EntityRef } from '../model/case-evidence'
 import { BrowsingTab, EntitiesTab, InventoryTab, QualityTab } from './CaseEvidenceTabs'
+import { StorageTab } from './StorageTab'
 import { AnalysisSummary, ReportHeader, RulesOverview, type ReportProps } from './AnalysisResults'
 import { CollectionOverview } from './CollectionOverview'
 import { CaseTimeSummary } from './CaseTimeSummary'
@@ -132,7 +133,7 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
     openReportSection('entidades')
   }
 
-  function openBrowsingEvent(id: string) {
+  function openTimelineEvent(id: string) {
     setSequence(null)
     openReportSection('linha-do-tempo')
     openEvent(id)
@@ -214,7 +215,9 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
       {reportSections.map(({ id }) => <div key={id} role="tabpanel" id={reportPanelId(id)} aria-labelledby={reportTabId(id)}
         hidden={id !== tab} className="min-w-0 space-y-4" tabIndex={0}>
         {id === 'navegacao' && viewId !== undefined && <BrowsingTab active={id === tab} request={request}
-          viewId={viewId} zone={zone} onEvent={openBrowsingEvent} />}
+          viewId={viewId} zone={zone} onEvent={openTimelineEvent} />}
+        {id === 'armazenamento' && viewId !== undefined && <StorageTab active={id === tab} request={request}
+          viewId={viewId} zone={zone} onEvent={openTimelineEvent} />}
         {id === tab && (view && viewId !== undefined ? <>
           {id === 'visao-geral' && <>
             <TriageOverview view={view} viewId={viewId} report={report} sources={allSources} zone={zone} request={request}

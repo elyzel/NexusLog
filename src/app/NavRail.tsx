@@ -1,4 +1,4 @@
-import { Activity, Globe, Layers, LayoutGrid, Search, Target, Upload, Users, type LucideIcon } from 'lucide-react'
+import { Activity, Globe, HardDrive, Layers, LayoutGrid, Search, Target, Upload, Users, type LucideIcon } from 'lucide-react'
 import { useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 
 export const reportSections = [
@@ -8,6 +8,7 @@ export const reportSections = [
   { id: 'entidades', label: 'Entidades', icon: Users },
   { id: 'achados', label: 'Achados', icon: Search, badge: true },
   { id: 'inventario', label: 'Inventário', icon: Layers },
+  { id: 'armazenamento', label: 'Armazenamento', icon: HardDrive },
   { id: 'cobertura', label: 'Cobertura', icon: Target },
 ] as const satisfies readonly { id: string; label: string; icon: LucideIcon; badge?: true }[]
 

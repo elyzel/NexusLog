@@ -25,8 +25,8 @@ class WorkerStub extends EventTarget {
   postMessage = vi.fn<(request: InvestigationRequest) => void>()
 }
 
-function showReport({ findings = [finding], mobile = false, browsing = false, entities = false }: {
-  findings?: Finding[]; mobile?: boolean; browsing?: boolean; entities?: boolean
+function showReport({ findings = [finding], mobile = false, browsing = false, entities = false, storage = false }: {
+  findings?: Finding[]; mobile?: boolean; browsing?: boolean; entities?: boolean; storage?: boolean
 } = {}) {
   vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({
     matches: mobile, addEventListener: vi.fn(), removeEventListener: vi.fn(),
@@ -35,8 +35,11 @@ function showReport({ findings = [finding], mobile = false, browsing = false, en
   const onImport = vi.fn()
   let currentReport = { ...report, findings }
   let info: InvestigationInfo = { period, hosts: ['host-demo'], sources: [] }
-  if (browsing || entities) {
-    const events = browsing ? [
+  if (browsing || entities || storage) {
+    const events = storage ? [
+      { Platform: 'Windows', LogName: 'Security', EventId: 6416, Message: 'Identificador do dispositivo: USBSTOR\\DEMO-123',
+        TimeCreatedUtc: start, Host: 'host-demo.lab' },
+    ] : browsing ? [
       { Browser: 'Chrome', TimeCreatedUtc: start, Url: 'https://docs.example/guide', Title: 'Guia fictício', Host: 'host-demo' },
       { Browser: 'Firefox', TimeCreatedUtc: end, Url: 'https://downloads.example/file', FinalUrl: 'https://cdn.example/final',
         DownloadId: 10, Target: 'C:\\Downloads\\manual.pdf', Host: 'host-demo' },
@@ -51,6 +54,19 @@ function showReport({ findings = [finding], mobile = false, browsing = false, en
         fields: { Name: 'instalada', Domain: 'LAB', SID: 'S-1-5-21-42-2001' } },
       { kind: 'conexoes-tcp', host: 'host-demo', collectedAt: end, fields: { RemoteAddress: '198.51.100.19' } },
     ] }
+    if (storage) {
+      const snapshot = { host: 'host-demo', collectedAt: end }
+      const device = { Name: 'Disco externo', DeviceInstanceId: 'USBSTOR\\DEMO-123' }
+      currentReport.collection = { collectedAt: end, sources: [], snapshots: [
+        { ...snapshot, kind: 'armazenamento', fields: { Name: 'E:\\', DriveFormat: 'NTFS', TotalSize: 64 * 2 ** 30 } },
+        { ...snapshot, kind: 'discos-presentes', fields: { Name: 'SSD local', BusType: 'NVMe', SerialNumber: 'SSD-123' } },
+        { ...snapshot, kind: 'historico-armazenamento', observedAt: start,
+          fields: { ...device, Source: 'Security/6416', RecordId: 55, ObservationKind: 'Recognized' },
+          rawRef: { path: '01_volatile/historico-armazenamento.json', row: 1 } },
+        { ...snapshot, kind: 'historico-armazenamento',
+          fields: { ...device, Source: 'Registro USBSTOR', BusType: 'USB', ObservationKind: 'Registered' } },
+      ] }
+    }
     const investigation = createInvestigation(batch.events, currentReport)
     info = investigation.info
     worker.postMessage.mockImplementation((request) => {
@@ -93,7 +109,7 @@ describe('navegação do relatório', () => {
   it('renderiza as seções, o indicador e as ações de navegação', () => {
     const { onImport } = showReport()
     expect(rail().getAllByRole('tab').map((item) => item.getAttribute('aria-label') ?? item.textContent)).toEqual([
-      'Visão geral', 'Linha do tempo', 'Navegação', 'Entidades', 'Achados, 1 indício', 'Inventário', 'Cobertura',
+      'Visão geral', 'Linha do tempo', 'Navegação', 'Entidades', 'Achados, 1 indício', 'Inventário', 'Armazenamento', 'Cobertura',
     ])
     expect(tab('Visão geral').getAttribute('aria-selected')).toBe('true')
     expect(tab('Entidades').tabIndex).toBe(-1)
@@ -102,6 +118,33 @@ describe('navegação do relatório', () => {
     fireEvent.click(rail().getByRole('button', { name: 'Importar outro arquivo' }))
     expect(onImport).toHaveBeenCalledOnce()
     expect(within(screen.getByRole('region', { name: 'Filtros globais do caso' })).queryByRole('tablist')).toBeNull()
+  })
+
+  it('explora as unidades e o histórico de armazenamento e abre o evento original', async () => {
+    window.history.replaceState(null, '', '#armazenamento')
+    showReport({ storage: true })
+    const storage = within(screen.getByRole('tabpanel', { name: 'Armazenamento' }))
+    expect(await storage.findByRole('button', { name: 'SSD local' })).toBeTruthy()
+    expect(await storage.findByText('NTFS')).toBeTruthy()
+    fireEvent.change(storage.getByRole('searchbox'), { target: { value: 'ssd-123' } })
+    expect(await storage.findByText('Nenhum registro corresponde aos filtros.')).toBeTruthy()
+    expect(storage.queryByText('NTFS')).toBeNull()
+    fireEvent.click(storage.getByRole('button', { name: 'Histórico de mídias removíveis' }))
+    expect(await storage.findByText('Registros sem data')).toBeTruthy()
+    fireEvent.change(storage.getByRole('combobox', { name: 'Barramento' }), { target: { value: 'USB' } })
+    await waitFor(() => expect(storage.queryByRole('button', { name: 'Ver na Linha do tempo' })).toBeNull())
+    expect(await storage.findByText('Registros sem data')).toBeTruthy()
+    fireEvent.change(storage.getByRole('combobox', { name: 'Barramento' }), { target: { value: '' } })
+    fireEvent.change(storage.getByRole('combobox', { name: 'Fonte' }), { target: { value: 'Security/6416' } })
+    expect(await storage.findByText('Reconhecido pelo Windows')).toBeTruthy()
+    expect(storage.queryByText('Registros sem data')).toBeNull()
+    fireEvent.click(storage.getByRole('button', { name: 'Disco externo' }))
+    expect(await storage.findByRole('heading', { name: 'Disco externo' })).toBeTruthy()
+    expect(await storage.findByText('Registrado no Windows')).toBeTruthy()
+    expect(storage.getByText('01_volatile/historico-armazenamento.json · registro 1')).toBeTruthy()
+    fireEvent.click(storage.getByRole('button', { name: 'Ver na Linha do tempo' }))
+    expect(await screen.findByRole('tabpanel', { name: 'Linha do tempo' })).toBeTruthy()
+    expect(await screen.findByRole('dialog', { name: 'Registro 1' })).toBeTruthy()
   })
 
   it('filtra visitas e downloads e abre o registro original na Linha do tempo', async () => {
@@ -165,6 +208,8 @@ describe('navegação do relatório', () => {
     fireEvent.keyDown(tab('Linha do tempo'), { key: 'End' })
     expect(document.activeElement).toBe(tab('Cobertura'))
     fireEvent.keyDown(tab('Cobertura'), { key: previous })
+    expect(document.activeElement).toBe(tab('Armazenamento'))
+    fireEvent.keyDown(tab('Armazenamento'), { key: previous })
     expect(document.activeElement).toBe(tab('Inventário'))
     fireEvent.keyDown(tab('Inventário'), { key: 'Home' })
     expect(document.activeElement).toBe(tab('Visão geral'))

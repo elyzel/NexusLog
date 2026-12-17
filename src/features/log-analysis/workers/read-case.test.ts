@@ -256,6 +256,41 @@ describe('ZIP forense do LogsHarvest', () => {
     ]) } } })
   })
 
+  it('separa discos presentes e histórico de armazenamento e preserva a data observada', async () => {
+    const files = harvestFiles()
+    const snapshot = (Data: unknown[]) => JSON.stringify({ CapturedUtc: '2026-11-23T13:00:04Z', Data })
+    files.set('01_volatile/discos-presentes.json', snapshot([{ Name: 'SSD interno', SizeBytes: 256e9, BusType: 'NVMe' }]))
+    files.set('01_volatile/historico-armazenamento.json', snapshot([
+      { Name: 'Pendrive', DeviceInstanceId: 'USBSTOR\\Disk\\Demo', ObservationKind: 'LastArrival', Present: false,
+        ObservedUtc: '2026-11-23T12:10:00Z', Source: 'DEVPKEY_Device_LastArrivalDate' },
+      { Name: 'Disco externo', DeviceInstanceId: 'SCSI\\Disk\\Demo', ObservationKind: 'Recognized',
+        ObservedUtc: '2026-11-23T12:20:00Z', Source: 'Security/6416', RecordId: 10 },
+      { Name: 'Dispositivo conhecido', ObservationKind: 'Registered', Source: 'Registro USBSTOR' },
+    ]))
+    const { batch, collection } = await loadCase(storedZip(files), null, () => {})
+    const { respond } = createInvestigation(batch.events, { ...summarizeEvents(batch), collection })
+    respond({ kind: 'view', token: 1, filters: emptyFilters, sequence: null })
+    const query = { kind: 'inventory', token: 2, viewId: 1, offset: 0, limit: 16, search: '', sort: 'time' } as const
+    expect(respond({ ...query, type: 'storage' })).toMatchObject({ page: { total: 1, items: [{ name: 'SSD interno' }] } })
+    const result = respond({ ...query, type: 'storageHistory' })
+    expect(result).toMatchObject({ page: { total: 3, items: [
+      { name: 'Disco externo', item: { observedAt: '2026-11-23T12:20:00.000000000Z', fields: { Source: 'Security/6416', RecordId: 10 } } },
+      { name: 'Pendrive', item: { observedAt: '2026-11-23T12:10:00.000000000Z', fields: { Present: false } } },
+      { name: 'Dispositivo conhecido', item: { observedAt: undefined } },
+    ] } })
+
+    const period = [Date.parse('2026-11-23T12:00:00Z'), Date.parse('2026-11-23T12:15:00Z')] as const
+    respond({ kind: 'view', token: 3, filters: { ...emptyFilters, period }, sequence: null })
+    const storage = { kind: 'storage', viewId: 3, token: 4, offset: 0, limit: 16,
+      filters: { search: '', bus: '', source: '', observation: '' } } as const
+    expect(respond({ ...storage, type: 'history' })).toMatchObject({ page: { total: 2, items: [
+      { name: 'Pendrive' }, { name: 'Dispositivo conhecido' },
+    ] } })
+    expect(respond({ ...storage, type: 'disk' })).toMatchObject({ page: { total: 1, items: [{ name: 'SSD interno' }] } })
+    const audit = respond({ ...storage, viewId: 1, type: 'history' })
+    expect(audit).toMatchObject({ page: null })
+  })
+
   it('mostra perfis de domínio do Windows como usuários observados no inventário', async () => {
     const files = harvestFiles()
     files.set('02_events/events.json', '[]')

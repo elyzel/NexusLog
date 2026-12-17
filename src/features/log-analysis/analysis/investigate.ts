@@ -7,6 +7,7 @@ import { createTimeline } from './dashboard'
 import { eventEntities, indexEntities, ipKey, rankInventoryEntities, rankedUserEntity } from './entities'
 import { inventoryEntities } from './entity-inventory'
 import { buildInventory } from './inventory'
+import { buildStorage } from './storage'
 import { heatCells, heatIntervals, rankedAccount, triageCounters } from './triage'
 
 const second = 1000
@@ -96,6 +97,7 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
   let entityIndex: ReturnType<typeof indexEntities> | undefined
   let inventoryIndex: ReturnType<typeof buildInventory> | undefined
   let browsingList: ReturnType<typeof buildBrowsingList> | undefined
+  let storageIndex: ReturnType<typeof buildStorage> | undefined
 
   function query(filters: CaseFilters, sequence: number | null): CaseView {
     currentFilters = filters
@@ -270,6 +272,13 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
       browsingList ??= buildBrowsingList(selection)
       return { kind, token, viewId: request.viewId,
         page: browsingList(request.type, request.browser, request.search, offset, end) }
+    }
+    if (kind === 'storage' || kind === 'storage-device') {
+      if (!active || !currentFilters) return { kind, token, viewId: request.viewId, page: null }
+      storageIndex ??= buildStorage(report.collection?.snapshots ?? [], events)
+      const reply = { token, viewId: request.viewId }
+      if (kind === 'storage') return { kind, ...reply, page: storageIndex.list(request.type, request.filters, currentFilters, offset, end) }
+      return { kind, ...reply, page: storageIndex.device(request.id, currentFilters, offset, end) }
     }
     if (kind === 'entities' || kind === 'entity') {
       if (active && currentFilters) entityIndex ??= indexEntities(selection, report.collection?.snapshots, currentFilters)

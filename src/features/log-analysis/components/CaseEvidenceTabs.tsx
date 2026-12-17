@@ -5,14 +5,18 @@ import { useWorkerQuery, type QueryWorker } from './investigation-client'
 import { formatEventTime, formatTime, numbers } from './report-format'
 
 type EvidenceProps = { request: QueryWorker; viewId: number; zone: string; onEvent: (id: string) => void }
-const pageSize = 16
+export const pageSize = 16
+const storageObservations: Readonly<Record<string, string>> = {
+  FirstInstall: 'Primeira instalação', LastArrival: 'Última chegada', LastRemoval: 'Última remoção',
+  Recognized: 'Reconhecimento auditado', Registered: 'Registrado no Windows',
+}
 const entityKinds: Record<EntityKind, string> = { user: 'Usuários', group: 'Grupos locais', ip: 'IPs', host: 'Hosts', process: 'Processos' }
 const entityLabel: Record<EntityKind, string> = { user: 'Usuário', group: 'Grupo local', ip: 'IP', host: 'Host', process: 'Processo' }
 const card = 'import-card min-w-0 rounded-2xl p-4 sm:p-5'
 const tableRegion = 'mt-4 overflow-x-auto rounded-lg border border-slate-700 focus-visible:outline focus-visible:outline-teal-300'
 const link = 'text-left font-medium break-words [overflow-wrap:anywhere] text-teal-200 underline underline-offset-2'
 
-function Pagination({ offset, total, onPage, label, pending }: { offset: number; total: number; onPage: (offset: number) => void; label: string; pending?: boolean }) {
+export function Pagination({ offset, total, onPage, label, pending }: { offset: number; total: number; onPage: (offset: number) => void; label: string; pending?: boolean }) {
   if (total <= pageSize && !offset) return null
   return <nav aria-label={label} className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-200">
     <button type="button" className="secondary-button disabled:opacity-40" disabled={offset === 0} aria-disabled={pending || undefined}
@@ -23,7 +27,7 @@ function Pagination({ offset, total, onPage, label, pending }: { offset: number;
   </nav>
 }
 
-function QueryState({ loading, error, empty }: { loading: boolean; error: string | null; empty?: string }) {
+export function QueryState({ loading, error, empty }: { loading: boolean; error: string | null; empty?: string }) {
   if (error) return <p role="alert" className="mt-3 text-sm text-rose-200">{error}</p>
   if (loading) return <p role="status" className="mt-3 text-sm text-slate-300">Consultando registros…</p>
   return empty ? <p className="mt-3 text-sm text-slate-300">{empty}</p> : null
@@ -144,10 +148,31 @@ export function InventoryTab({ request, viewId, zone, onEvent }: EvidenceProps) 
                 <pre tabIndex={0} className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] text-xs font-normal text-slate-200">{JSON.stringify(item.fields, null, 2)}</pre>
               </details>
               <span className="mt-1 block text-xs font-normal text-slate-300">{inventoryKinds[kind]} · {item.kind}</span>
+              {(kind === 'storage' || kind === 'storageHistory') && <p className="mt-1 text-xs font-normal text-slate-300">
+                {[item.fields.BusType, item.fields.DriveType, item.fields.FileSystem ?? item.fields.DriveFormat,
+                  item.fields.IsRemovable === true ? 'Removível' : undefined,
+                  item.fields.IsExternalBus === true ? 'Barramento externo' : undefined,
+                  item.fields.IsOffline === true ? 'Offline' : undefined,
+                  typeof item.fields.DiskNumber === 'number' ? 'Disco ' + item.fields.DiskNumber : undefined,
+                  typeof item.fields.SerialNumber === 'string' && item.fields.SerialNumber ? 'Série ' + item.fields.SerialNumber : undefined,
+                  typeof (item.fields.SizeBytes ?? item.fields.TotalSize) === 'number'
+                    ? numbers.format(Math.round(Number(item.fields.SizeBytes ?? item.fields.TotalSize) / 2 ** 30 * 10) / 10) + ' GiB'
+                    : undefined,
+                ].filter((value) => typeof value === 'string' && value).join(' · ')}
+              </p>}
             </th>
             <td className="max-w-56 p-3 break-words text-slate-200">
               {item.host ?? 'Host desconhecido'}
               <p className="mt-1 text-xs">Coleta {formatTime(item.collectedAt, zone)}</p>
+              {kind === 'storageHistory' && <div className="text-xs">
+                <p>{storageObservations[String(item.fields.ObservationKind)] ?? 'Observação de armazenamento'}
+                  {item.observedAt ? ' · ' + formatTime(item.observedAt, zone) : ' · Data indisponível'}
+                </p>
+                {typeof item.fields.Source === 'string' && <p>
+                  {item.fields.Source}{typeof item.fields.RecordId === 'number' && ' · registro ' + item.fields.RecordId}
+                </p>}
+                {typeof item.fields.Present === 'boolean' && <p>{item.fields.Present ? 'Presente na coleta' : 'Ausente na coleta'}</p>}
+              </div>}
               {item.createdAt != null && <p className="text-xs">
                 {item.fields.AccountCreatedUtc ? 'Criação da conta' : 'Criação'} {formatTime(item.createdAt, zone)}
                 {item.fields.AccountCreationSource === 'Security/4720' && ' · Evento 4720'}

@@ -7,6 +7,7 @@ import { windowsChannel } from '../rules/windows-source'
 import { eventEntities, ipKey, lookupKey, processKey, type EntityRecord } from './entities'
 
 const types: [InventoryKind, RegExp][] = [
+  ['storageHistory', /^historico armazenamento$/], ['storage', /^(?:armazenamento|discos presentes)$/],
   ['software', /^(?:softwares?|installed software|softwares? instalados?)$/],
   ['process', /\b(?:process(?:es)?|processos?)\b/], ['service', /\b(?:services?|servicos?)\b/],
   ['task', /\b(?:tasks?|tarefas?)\b/], ['registry', /\b(?:registry|registros?|autoruns?|run(?:once)?)\b/],
@@ -114,7 +115,7 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
     const pidText = field(fields, 'pid', 'processid', 'id')
     const pidValue = /^(?:\d+|0x[\da-f]+)$/i.test(pidText) ? Number(pidText) : NaN
     const pid = Number.isSafeInteger(pidValue) ? pidValue : undefined
-    const name = field(fields, 'displayname', 'servicename', 'taskname', 'username', 'unit', 'name', 'entry', 'consumer', 'filter') || peer || image || item.kind
+    const name = field(fields, 'displayname', 'servicename', 'taskname', 'username', 'unit', 'name', 'entry', 'consumer', 'filter', 'deviceinstanceid') || peer || image || item.kind
     const version = kind === 'software' ? field(fields, 'displayversion', 'installedversion', 'version') : ''
     const captured = timeOf(item.collectedAt)
     const remote = host && peer && lastBefore(auth.get(key(host, ipKey(peer))), captured)
@@ -139,7 +140,9 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
     const isTcp = kind === 'tcp' && (/\btcp[46]?\b/i.test(item.kind) || /^tcp[46]?$/i.test(field(fields, 'protocol', 'proto')))
       && !/^udp[46]?$/i.test(field(fields, 'protocol', 'proto'))
     // Installed software describes the host at capture time, independently of the event window.
-    if (kind !== 'software' && filters.period && !dates.some((date) => within(date, filters.period!)) && !change && !(isTcp && remote)) continue
+    const filterDates = kind === 'storageHistory' && item.observedAt ? [timeOf(item.observedAt)] : dates
+    if (kind !== 'software' && kind !== 'storage' && filters.period
+      && !filterDates.some((date) => within(date, filters.period!)) && !change && !(isTcp && remote)) continue
     const signals: InventoryEntry['signals'] = []
     const add = (title: string, detail: string, event?: EntityRecord) => signals.push({ title, detail, eventId: event?.row.id })
     if (kind === 'process' && item.os === 'windows' && host && pid !== undefined && period && within(created, period)
@@ -180,8 +183,8 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
     signals: (a, b) => b.signals.length - a.signals.length,
     kind: (a, b) => inventoryKinds[a.kind].localeCompare(inventoryKinds[b.kind], 'pt-BR'),
     host: (a, b) => (a.item.host ?? '').localeCompare(b.item.host ?? '', 'pt-BR'),
-    time: (a, b) => (timeOf(b.item.updatedAt ?? b.item.createdAt ?? b.item.collectedAt) || 0)
-      - (timeOf(a.item.updatedAt ?? a.item.createdAt ?? a.item.collectedAt) || 0),
+    time: (a, b) => (timeOf(b.item.observedAt ?? b.item.updatedAt ?? b.item.createdAt ?? (b.kind === 'storageHistory' ? null : b.item.collectedAt)) || 0)
+      - (timeOf(a.item.observedAt ?? a.item.updatedAt ?? a.item.createdAt ?? (a.kind === 'storageHistory' ? null : a.item.collectedAt)) || 0),
   }
   return {
     list(type: InventoryKind | '', search: string, sort: InventorySort, offset: number, end: number) {
