@@ -73,7 +73,7 @@ export function buildStorage(items: SnapshotItem[], events: LogEvent[]) {
     group.push(entry)
     if (host && device) groups.set(groupKey, group)
     byId.set(id, group)
-    const fieldsToSearch = [name, device, item.host, bus, observation, source, fields.serialnumber, fields.recordid, fields.disknumber, fields.partitiontype, fields.partitionnumber, fields.driveletter]
+    const fieldsToSearch = [name, device, item.host, bus, observation, source, fields.serialnumber, fields.recordid, fields.disknumber, fields.partitiontype, fields.partitionnumber, fields.driveletter, fields.devicepath, fields.parentdisk, fields.mountpoint, fields.filesystem, fields.model]
     entries.push({ ...entry, search: lookupKey(fieldsToSearch.join(' ')) })
   }
 

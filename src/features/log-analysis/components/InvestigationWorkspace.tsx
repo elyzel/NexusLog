@@ -11,6 +11,7 @@ import { AnalysisSummary, ReportHeader, RulesOverview, type ReportProps } from '
 import { CollectionOverview } from './CollectionOverview'
 import { CaseTimeSummary } from './CaseTimeSummary'
 import { DashboardOverview } from './DashboardOverview'
+import { CredentialReuseFindings } from './CredentialReuseFindings'
 import { FindingsTable } from './FindingsTable'
 import { EventPanel, InvestigationTimeline } from './InvestigationTimeline'
 import { fitPeriod, PeriodBrush } from './PeriodBrush'
@@ -252,9 +253,12 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
               onEvent={openEvent} onTimeline={openEntityTimeline} />
             <TriageRankings triage={view.triage} />
           </>}
-          {id === 'achados' && <FindingsTable findings={findings} coverage={report.coverage} evidence={report.evidence} zone={zone}
+          {id === 'achados' && <>
+            <CredentialReuseFindings artifacts={report.collection?.credentialReuse} zone={zone} />
+            <FindingsTable findings={findings} coverage={report.coverage} evidence={report.evidence} zone={zone}
             evidenceTitle={file.format === 'evtx' ? 'Registros EVTX decodificados' : 'Registros originais'} showOrigin={file.format === 'zip'}
-            onSequence={(finding: Finding) => openSequence(report.findings.indexOf(finding))} />}
+            onSequence={(finding: Finding) => openSequence(report.findings.indexOf(finding))} />
+          </>}
           {id === 'inventario' && <InventoryTab request={request} viewId={viewId} zone={zone} onEvent={openEvent} />}
           {id === 'cobertura' && <>
             {sources.length > 0

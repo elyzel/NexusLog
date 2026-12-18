@@ -112,6 +112,12 @@ async function importLogs(request: ImportRequest) {
             collection.integrity.uncheckedCases += result.collection.integrity.uncheckedCases
             collection.integrity.uncheckedArtifacts += result.collection.integrity.uncheckedArtifacts
           }
+          if (result.collection.credentialReuse) {
+            collection.credentialReuse ??= []
+            for (const artifact of result.collection.credentialReuse) {
+              collection.credentialReuse.push({ ...artifact, path: pathFor(artifact.path) })
+            }
+          }
           for (const row of result.collection.sources) collection.sources.push({ ...row, path: pathFor(row.path) })
           for (const item of result.collection.snapshots) collection.snapshots.push(item.rawRef
             ? { ...item, rawRef: { ...item.rawRef, path: pathFor(item.rawRef.path) } } : item)

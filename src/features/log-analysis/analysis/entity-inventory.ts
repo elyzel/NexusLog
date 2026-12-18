@@ -159,6 +159,28 @@ export function inventoryEntities(item: SnapshotItem): InventoryEntity[] {
       ...(type === 'Local' ? { localAccount: true } : {}),
     }]
   }
+  if (kind === 'usuarios' || kind === 'grupos') {
+    const fields = new Map(Object.entries(item.fields).map(([key, value]) => [key.toLowerCase(), value]))
+    const label = text(fields.get('name'))
+    if (!label) return []
+    const gid = processId(fields.get('gid'))
+    if (kind === 'usuarios') {
+      const uid = processId(fields.get('uid'))
+      const detail = ['Conta local do Ubuntu', uid === undefined ? '' : 'UID ' + uid,
+        gid === undefined ? '' : 'GID ' + gid, text(fields.get('home')), text(fields.get('shell'))].filter(Boolean).join(' · ')
+      return [{ kind: 'user', label, localAccount: true, evidence: evidence(detail) }]
+    }
+    const names = new Map<string, string>()
+    for (const name of text(fields.get('members')).split(',').map((value) => value.trim()).filter(Boolean)) {
+      names.set(name, '/etc/group')
+    }
+    for (const name of values(fields.get('primarymembers')).filter(Boolean)) {
+      names.set(name, 'Grupo primário (GID)')
+    }
+    const members = Array.from(names, ([name, principalSource]) => ({ name, principalSource, objectClass: 'Usuário' }))
+    const detail = gid === undefined ? 'Grupo local do Ubuntu' : 'Grupo local do Ubuntu · GID ' + gid
+    return [{ kind: 'group', label, members, evidence: evidence(detail) }]
+  }
   if (/^(?:usuarios locais|local users|users|grupos locais|local groups)$/.test(kind)) {
     const fields = new Map(Object.entries(item.fields).map(([key, value]) => [key.toLowerCase(), value]))
     const name = text(fields.get('name')) || text(fields.get('username'))
@@ -181,14 +203,20 @@ export function inventoryEntities(item: SnapshotItem): InventoryEntity[] {
       ...(group ? { members } : { localAccount: true }),
     }]
   }
-  const roles = /^(?:conexoes tcp|tcp(?: connections)?)$/.test(kind)
-    ? [['localaddress', 'Endereço local TCP'], ['remoteaddress', 'Endereço remoto TCP']]
+  const roles = /^(?:conexoes(?: tcp)?|tcp(?: connections)?)$/.test(kind)
+    ? [['localaddress', 'Endereço local do socket'], ['remoteaddress', 'Endereço remoto do socket']]
     : /^(?:rede|network(?: interfaces)?)$/.test(kind)
       ? [['ipv4address', 'Endereço da interface'], ['ipv6address', 'Endereço da interface'],
         ['ipv4defaultgateway', 'Gateway padrão'], ['ipv6defaultgateway', 'Gateway padrão'], ['dnsserver', 'Servidor DNS']]
       : []
   if (!roles.length) return []
   const fields = new Map(Object.entries(item.fields).map(([key, value]) => [key.toLowerCase(), value]))
-  return roles.flatMap(([key, detail]) => [...new Set(values(fields.get(key)))].filter(observedIp)
-    .map((label) => ({ kind: 'ip', label, evidence: evidence(detail) })))
+  const legacySocket = kind === 'conexoes' ? /^(?:tcp|udp)\s+\S+\s+\d+\s+\d+\s+(\S+)\s+(\S+)/i.exec(text(fields.get('value'))) : null
+  if (legacySocket) {
+    for (const [index, key] of ['localaddress', 'remoteaddress'].entries()) {
+      if (!fields.has(key)) fields.set(key, /^(.*):(?:\d+|\*)$/.exec(legacySocket[index + 1])?.[1] ?? '')
+    }
+  }
+  return roles.flatMap(([key, detail]) => [...new Set(values(fields.get(key)).map((address) => address.replace(/^\[|\]$/g, '')))]
+    .filter(observedIp).map((label) => ({ kind: 'ip', label, evidence: evidence(detail) })))
 }

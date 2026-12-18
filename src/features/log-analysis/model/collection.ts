@@ -29,7 +29,37 @@ export interface CollectionStatus {
   inventory?: boolean
 }
 
+export interface CredentialEventReference {
+  host: string
+  eventId: number
+  recordId: string
+  timeUtc: string
+}
+
+export const credentialPriorities = ['Alta', 'Media', 'Baixa', 'Inconclusivo'] as const
+
+export interface CredentialReuseSignal {
+  priority: typeof credentialPriorities[number]
+  account: string
+  domain: string
+  origin: string
+  workstation: string
+  remoteAddress: string
+  process: string
+  logonType: 3 | 4 | 5
+  repositoryContext: string
+  storeReferences: number[]
+  evidence: Array<CredentialEventReference & { change?: CredentialEventReference; matchBasis?: string }>
+}
+
+export interface CredentialReuseArtifact {
+  path: string
+  machine: string
+  signals: CredentialReuseSignal[]
+}
+
 export interface CaseCollection {
+  credentialReuse?: CredentialReuseArtifact[]
   sources: CollectionStatus[]
   snapshots: SnapshotItem[]
   collectedAt: string | null

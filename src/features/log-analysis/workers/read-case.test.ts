@@ -100,6 +100,41 @@ function addSums(files: Map<string, string>) {
 }
 
 describe('importação de pacote de caso', () => {
+  it('importa sinais de credenciais verificados sem criar eventos na linha do tempo', async () => {
+    const files = harvestFiles()
+    const path = '02_events/credential-reuse-signals.json'
+    const time = '2026-11-23T12:01:00Z'
+    const signal = {
+      Priority: 'Media', Account: 'svc-demo', Origin: 'pc-demo', LogonType: 5, FailureCount: 1,
+      RepositoryContext: 'Indicadores presentes', StoreReferences: [1],
+      Evidence: [{ Host: 'pc-demo', EventId: 4625, RecordId: '9007199254740993', TimeUtc: time }],
+      Password: 'FIELD_NOT_ALLOWED',
+    }
+    files.set(path, JSON.stringify({ SchemaVersion: 1, ComputerName: 'pc-demo', Signals: [signal, {
+      ...signal, Priority: 'Inconclusivo', Origin: '',
+    }] }))
+    addSums(files)
+
+    const baseline = await loadCase(storedZip(harvestFiles()), null, () => {})
+    const { batch, collection } = await loadCase(storedZip(files), null, () => {})
+    expect(batch.events).toEqual(baseline.batch.events)
+    expect(collection.credentialReuse).toEqual([expect.objectContaining({ path, machine: 'pc-demo', signals: [
+      expect.objectContaining({ priority: 'Media', origin: 'pc-demo', evidence: [
+        { host: 'pc-demo', eventId: 4625, recordId: '9007199254740993', timeUtc: time },
+      ] }),
+      expect.objectContaining({ priority: 'Inconclusivo', origin: '' }),
+    ] })])
+    expect(JSON.stringify(collection.credentialReuse)).not.toContain('FIELD_NOT_ALLOWED')
+    expect(collection.sources).toContainEqual(expect.objectContaining({ path, status: 'ok', recordCount: 2 }))
+
+    files.set(path, JSON.stringify({ SchemaVersion: 99, ComputerName: 'pc-demo', Signals: [] }))
+    files.delete(sumsPath)
+    addSums(files)
+    const invalid = await loadCase(storedZip(files), null, () => {})
+    expect(invalid.collection.credentialReuse).toBeUndefined()
+    expect(invalid.collection.sources).toContainEqual(expect.objectContaining({ path, status: 'error' }))
+  })
+
   it('lê ZIP por fatias e mantém as outras fontes quando uma entrada falha', async () => {
     const file = new File([loadFixture()], 'caso-ficticio.zip')
     const wholeFile = vi.spyOn(file, 'arrayBuffer')
@@ -312,6 +347,99 @@ describe('ZIP forense do LogsHarvest', () => {
     expect(collection.snapshots.filter((item) => item.kind === 'perfis-usuarios').map((item) => item.createdAt)).toEqual([
       '2021-05-10T14:30:00.000000000Z', '2022-08-12T12:15:00.000000000Z', undefined,
     ])
+  })
+
+  it('apresenta discos, partições sem montagem e volumes estruturados do Ubuntu', async () => {
+    const files = harvestFiles()
+    const snapshot = (Data: unknown[]) => JSON.stringify({ CapturedUtc: '2026-11-23T13:00:04Z', Data })
+    files.set('01_volatile/discos-presentes.json', snapshot([{ Name: '/dev/sdb', DevicePath: '/dev/sdb', BusType: 'usb', SizeBytes: 512e9 }]))
+    files.set('01_volatile/particoes.json', snapshot([{ Name: '/dev/sdb1', ParentDisk: 'sdb', MountPoint: null, FileSystem: 'ext4' }]))
+    files.set('01_volatile/armazenamento.json', snapshot([{ Name: '/', DevicePath: '/dev/sda1', FileSystem: 'ext4', TotalSize: 256e9 }]))
+    const { batch, collection } = await loadCase(storedZip(files), null, () => {})
+    const { respond } = createInvestigation(batch.events, { ...summarizeEvents(batch), collection })
+    respond({ kind: 'view', token: 1, filters: emptyFilters, sequence: null })
+    const query = { kind: 'storage', token: 2, viewId: 1, offset: 0, limit: 16,
+      filters: { search: '', bus: '', source: '', observation: '' } } as const
+    expect(respond({ ...query, type: 'disk' })).toMatchObject({ page: { items: [{ name: '/dev/sdb', bus: 'USB' }] } })
+    expect(respond({ ...query, type: 'partition', filters: { ...query.filters, search: 'sdb' } })).toMatchObject({
+      page: { items: [{ name: '/dev/sdb1', item: { fields: { MountPoint: null, ParentDisk: 'sdb' } } }] },
+    })
+    expect(respond({ ...query, type: 'volume' })).toMatchObject({
+      page: { items: [{ name: '/', item: { fields: { FileSystem: 'ext4', TotalSize: 256e9 } } }] },
+    })
+  })
+
+  it('mantém inventários fora da janela e filtra grupos e IP de pacotes Ubuntu', async () => {
+    const files = harvestFiles()
+    const snapshot = (Data: unknown[]) => JSON.stringify({ CapturedUtc: '2026-11-23T13:05:00Z', Data })
+    files.set('01_volatile/usuarios.json', snapshot([{ Name: 'operador', Uid: '1000' }]))
+    files.set('01_volatile/grupos.json', snapshot([{ Name: 'operadores', Gid: '1000' }]))
+    files.set('01_volatile/conexoes.json', snapshot(['tcp ESTAB 0 0 [2001:db8::8]:22 192.0.2.16:5000']))
+    files.set('01_volatile/rede.json', snapshot([{ Name: 'eth0', IPv4Address: ['198.51.100.12'] }]))
+    files.set('01_volatile/historico-armazenamento.json', snapshot([
+      { Name: 'USB teste', Source: 'Journal do kernel', BusType: 'USB', ObservationKind: 'LinuxUsbAttached', ObservedUtc: '2026-11-23T12:10:00Z' },
+    ]))
+    const { batch, collection } = await loadCase(storedZip(files), null, () => {})
+    const { respond } = createInvestigation(batch.events, { ...summarizeEvents(batch), collection })
+    const filters = { ...emptyFilters, period: [Date.parse('2026-11-23T12:00:00Z'), Date.parse('2026-11-23T13:00:00Z')] as [number, number] }
+    respond({ kind: 'view', token: 1, filters, sequence: null })
+    const query = { token: 2, viewId: 1, offset: 0, limit: 40, search: '' } as const
+    expect(respond({ ...query, kind: 'inventory', type: 'user', sort: 'kind' })).toMatchObject({
+      page: { items: [{ name: 'operador' }] },
+    })
+    expect(respond({ ...query, kind: 'inventory', type: 'group', sort: 'kind' })).toMatchObject({
+      page: { items: [{ name: 'operadores' }] },
+    })
+    expect(respond({ ...query, kind: 'entities', type: 'ip' })).toMatchObject({
+      page: { items: expect.arrayContaining([
+        expect.objectContaining({ label: '192.0.2.16' }),
+        expect.objectContaining({ label: '198.51.100.12' }),
+        expect.objectContaining({ label: '2001:db8::8' }),
+      ]) },
+    })
+    expect(respond({ ...query, kind: 'storage', type: 'history', filters: { search: '', bus: 'USB', source: 'Journal do kernel', observation: '' } })).toMatchObject({
+      page: { items: [{ observation: 'Armazenamento USB reconhecido' }] },
+    })
+    respond({ kind: 'view', token: 3, filters: { ...filters, ip: '192.0.2.16' }, sequence: null })
+    expect(respond({ ...query, viewId: 3, kind: 'inventory', type: 'tcp', sort: 'kind' })).toMatchObject({
+      page: { total: 1 },
+    })
+    respond({ kind: 'view', token: 4, filters: { ...filters, entity: { kind: 'group', label: 'operadores', key: JSON.stringify(['srv-demo', 'operadores']) } }, sequence: null })
+    expect(respond({ ...query, viewId: 4, kind: 'inventory', type: 'group', sort: 'kind' })).toMatchObject({
+      page: { total: 1 },
+    })
+  })
+
+  it('importa pacotes instalados, contas e grupos locais do Ubuntu', async () => {
+    const files = harvestFiles()
+    const snapshot = (Data: unknown[]) => JSON.stringify({ CapturedUtc: '2026-11-23T13:00:04Z', Data })
+    files.set('01_volatile/usuarios.json', snapshot([{ Name: 'operador', Uid: '1000', Gid: '1000' }]))
+    files.set('01_volatile/grupos.json', snapshot([{ Name: 'operadores', Gid: '1000', Members: 'analista', PrimaryMembers: ['operador'] }]))
+    files.set('01_volatile/softwares.json', snapshot([{ DisplayName: 'curl', DisplayVersion: '1.2.3', Source: 'dpkg' }]))
+    files.set('01_volatile/sistema.json', snapshot([{ Caption: 'Ubuntu 24.04', Version: '24.04' }]))
+    const { batch, collection } = await loadCase(storedZip(files), null, () => {})
+    const { respond } = createInvestigation(batch.events, { ...summarizeEvents(batch), collection })
+    respond({ kind: 'view', token: 1, filters: emptyFilters, sequence: null })
+    const query = { token: 2, viewId: 1, offset: 0, limit: 16, search: '' } as const
+    expect(respond({ ...query, kind: 'inventory', type: 'software', sort: 'kind' })).toMatchObject({
+      page: { items: [{ name: 'curl', version: '1.2.3' }] },
+    })
+    expect(respond({ ...query, kind: 'inventory', type: 'os', sort: 'kind' })).toMatchObject({
+      page: { items: [{ name: 'Ubuntu 24.04', version: '24.04' }] },
+    })
+    expect(respond({ ...query, kind: 'entities', type: 'user', search: 'operador' })).toMatchObject({
+      page: { items: [expect.objectContaining({ label: 'operador', localAccount: true })] },
+    })
+    const groups = respond({ ...query, kind: 'entities', type: 'group' })
+    if (groups?.kind !== 'entities' || !groups.page?.items[0]) throw new Error('Grupo do Ubuntu ausente.')
+    const entity = groups.page.items[0]
+    expect(entity.label).toBe('operadores')
+    expect(respond({ kind: 'entity', token: 3, viewId: 1, offset: 0, limit: 16, relationOffset: 0, entity })).toMatchObject({
+      history: { inventory: { items: expect.arrayContaining([
+        expect.objectContaining({ detail: expect.stringContaining('analista') }),
+        expect.objectContaining({ detail: expect.stringContaining('Grupo primário') }),
+      ]) } },
+    })
   })
 
   it('mostra contas, grupos e IPs do inventário sem atribuir eventos a eles', async () => {

@@ -1,3 +1,4 @@
+import { inventoryEntities } from './entity-inventory'
 import { inventoryKinds, type InventoryEntry, type InventoryKind, type InventorySort } from '../model/case-evidence'
 import type { SnapshotItem } from '../model/collection'
 import type { CaseFilters, Period } from '../model/investigation'
@@ -11,7 +12,7 @@ const types: [InventoryKind, RegExp][] = [
   ['software', /^(?:softwares?|installed software|softwares? instalados?)$/],
   ['process', /\b(?:process(?:es)?|processos?)\b/], ['service', /\b(?:services?|servicos?)\b/],
   ['task', /\b(?:tasks?|tarefas?)\b/], ['registry', /\b(?:registry|registros?|autoruns?|run(?:once)?)\b/],
-  ['tcp', /\b(?:tcp|connections?|conexoes)\b/], ['user', /\b(?:users?|accounts?|usuarios?)\b/],
+  ['tcp', /\b(?:tcp|connections?|conexoes)\b/], ['network', /^(?:rede|network(?: interfaces)?)$/], ['user', /\b(?:users?|accounts?|usuarios?)\b/], ['group', /^(?:grupos(?: locais)?|local groups)$/],
   ['wmi', /\bwmi\b/], ['cron', /\b(?:cron|crontabs?)\b/], ['timer', /\btimers?\b/], ['unit', /\b(?:systemd|units?|unidades?)\b/],
 ]
 const riskPath = /(?:\\(?:appdata|downloads|temp|public)\\|%(?:appdata|localappdata|temp|tmp|userprofile|public)%)/i
@@ -126,12 +127,14 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
       ? actionAliases.map((alias) => field(fields, alias)).filter(Boolean)
         .map((value) => lastBefore(changes.get(key(host, kind, lookupKey(value))), captured)).find(Boolean)
       : undefined
-    const addresses = [peer, field(fields, 'ip', 'ipaddress', 'localaddress', 'localip')].filter(Boolean).map(ipKey)
+    const observed = ip || filters.entity?.kind === 'ip' ? inventoryEntities(item).filter((entry) => entry.kind === 'ip').map((entry) => entry.label) : []
+    const addresses = [peer, field(fields, 'ip', 'ipaddress', 'localaddress', 'localip'), ...observed].filter(Boolean).map(ipKey)
     if ((user && !lookupKey(identity).includes(user)) || (ip && !addresses.some((value) => value.includes(ip)))) continue
     if (filters.entity) {
       const entity = filters.entity
-      const exact = { host, user: item.os === 'linux' || item.os === 'ubuntu' ? identity : lookupKey(identity),
-        ip: addresses.find((address) => address === entity.key), process: kind === 'process' ? processKey(host, image, pid, item.os) : '', group: '' }
+      const group = kind === 'group' ? JSON.stringify([host, lookupKey(field(fields, 'sid', 'name'))]) : ''
+      const exact = { host, user: lookupKey(identity),
+        ip: addresses.find((address) => address === entity.key), process: kind === 'process' ? processKey(host, image, pid, item.os) : '', group }
       if (exact[entity.kind] !== entity.key && ![change, remote].some((record) =>
         record && eventEntities(record.event).some((ref) => ref.kind === entity.kind && ref.key === entity.key))) continue
     }
@@ -141,10 +144,11 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
     const updated = dates[2]
     const isTcp = kind === 'tcp' && (/\btcp[46]?\b/i.test(item.kind) || /^tcp[46]?$/i.test(field(fields, 'protocol', 'proto')))
       && !/^udp[46]?$/i.test(field(fields, 'protocol', 'proto'))
-    // Installed software describes the host at capture time, independently of the event window.
+    // These snapshots describe the acquired host, even when captured after the selected event window.
+    const currentInventory = ['software', 'os', 'storage', 'user', 'group', 'tcp', 'network'].includes(kind)
     const filterDates = kind === 'storageHistory' && item.observedAt ? [timeOf(item.observedAt)] : dates
-    if (kind !== 'software' && kind !== 'os' && kind !== 'storage' && filters.period
-      && !filterDates.some((date) => within(date, filters.period!)) && !change && !(isTcp && remote)) continue
+    if (!currentInventory && filters.period && !filterDates.some((date) => within(date, filters.period!))
+      && !change && !(isTcp && remote)) continue
     const signals: InventoryEntry['signals'] = []
     const add = (title: string, detail: string, event?: EntityRecord) => signals.push({ title, detail, eventId: event?.row.id })
     if (kind === 'process' && item.os === 'windows' && host && pid !== undefined && period && within(created, period)

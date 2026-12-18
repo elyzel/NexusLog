@@ -54,6 +54,8 @@ function StorageTable({ type, page, loading, error, offset, zone, onPage, onDevi
                     <button type="button" className={deviceLink} onClick={() => onDevice(entry)}>{entry.name}</button>
                     {fields.IsRemovable === true && <p className="text-xs font-normal text-slate-300">Removível</p>}
                     {fields.IsOffline === true && <p className="text-xs font-normal text-slate-300">Offline na coleta</p>}
+                    {type === 'disk' && typeof fields.Model === 'string' && fields.Model && fields.Model !== entry.name
+                      && <p className="text-xs font-normal text-slate-300">{fields.Model}</p>}
                   </th>
                   <td className="max-w-52 break-words p-3">{item.host ?? 'Host desconhecido'}</td>
                   <td className="p-3">{history ? <>
@@ -61,10 +63,13 @@ function StorageTable({ type, page, loading, error, offset, zone, onPage, onDevi
                     <p className="text-xs text-slate-300">{entry.source}{entry.bus !== 'Não informado' && ' · ' + entry.bus}</p>
                     <EventAction entry={entry} onEvent={onEvent} />
                   </> : <>
-                    <p>{type === 'disk' ? entry.bus : String(type === 'partition' ? fields.PartitionType ?? 'Não informado' : fields.FileSystem ?? fields.DriveFormat ?? 'Não informado')}</p>
+                    <p>{type === 'disk' ? entry.bus : String(type === 'partition' ? fields.FileSystem || fields.PartitionType || 'Não informado' : fields.FileSystem ?? fields.DriveFormat ?? 'Não informado')}</p>
                     <p className="text-xs text-slate-300">{storageSize(fields.SizeBytes ?? fields.TotalSize)}</p>
                     {type === 'partition' && <p className="text-xs text-slate-300">
-                      {typeof fields.DriveLetter === 'string' && fields.DriveLetter ? fields.DriveLetter + ':' : 'Sem letra'}
+                      {item.os === 'ubuntu' || item.os === 'linux'
+                        ? typeof fields.MountPoint === 'string' && fields.MountPoint ? fields.MountPoint : 'Sem ponto de montagem'
+                        : typeof fields.DriveLetter === 'string' && fields.DriveLetter ? fields.DriveLetter + ':' : 'Sem letra'}
+                      {typeof fields.ParentDisk === 'string' && fields.ParentDisk && ' · Disco ' + fields.ParentDisk}
                       {fields.IsSystem === true && ' · Sistema'}
                       {fields.IsBoot === true && ' · Inicialização'}
                       {fields.IsHidden === true && ' · Oculta'}
@@ -176,7 +181,7 @@ export function StorageTab({ active, request, viewId, zone, onEvent }: StoragePr
           }}>{choice ? 'Histórico de mídias removíveis' : 'Unidades presentes'}</button>)}
       </div>
       <p className="mt-3 text-xs text-slate-300">{history
-        ? 'Plug and Play mostra os marcos preservados pelo Windows. O evento 6416 registra reconhecimento no canal Segurança quando a auditoria está disponível. O período do caso filtra registros com data.'
+        ? 'No Windows, a fonte pode ser Plug and Play ou o evento Segurança 6416. No Ubuntu, o histórico usa mensagens do kernel sobre armazenamento USB. O período selecionado filtra registros com data.'
         : 'Discos e volumes refletem o estado na coleta e ficam visíveis em qualquer período selecionado.'}</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <label className={fieldLabel}>Buscar por nome, série ou identificador

@@ -1,10 +1,11 @@
 import { collectEvents, emptyBatch, mergeBatch, summarizeEvents, textReader, type EventBatch } from '../analysis/analyze'
 import { correctChannelStatus } from '../analysis/coverage-quality'
-import type { CollectionStatus, SnapshotItem } from '../model/collection'
+import type { CollectionStatus, CredentialReuseArtifact, SnapshotItem } from '../model/collection'
 import type { EventOs, LogEvent } from '../model/log'
 import { checksumPath, verifyCaseChecksums } from '../parsers/case-checksums'
 import { parseCollectionLog, parseHarvestCoverage, parseManifest, type CaseManifest, type ManifestSource } from '../parsers/case-manifest'
 import { readZipDirectory, readZipEntry, type ZipEntry } from '../parsers/case-zip'
+import { parseCredentialReuse } from '../parsers/credential-reuse'
 import { decodeText } from '../parsers/decode-text'
 import { prepareEvtx } from '../parsers/evtx'
 import { parseExtractor } from '../parsers/extractor'
@@ -266,6 +267,7 @@ export async function loadCase(file: File, timeZone: string | null, progress: (p
 
   const merged = emptyBatch()
   const snapshots: SnapshotItem[] = []
+  const credentialReuse: CredentialReuseArtifact[] = []
   const matched = new Set<ManifestSource>()
   const harvestedEvents = new Set<string>()
   if (harvest) data.sort((left, right) => harvestPriority(left.relative) - harvestPriority(right.relative))
@@ -283,6 +285,13 @@ export async function loadCase(file: File, timeZone: string | null, progress: (p
       os: meta.os ?? inferredOs(path) ?? defaults.os, browser: meta.browser, epoch: meta.epoch,
     }
     try {
+      if (harvest && key === '02_events/credential-reuse-signals.json') {
+        const artifact = parseCredentialReuse(decodeText(await extract(entry)), path)
+        credentialReuse.push(artifact)
+        coverage.push(observedStatus({ ...collectionRow(meta, path), host: artifact.machine, os: context.os,
+          recordCount: artifact.signals.length, firstEvent: null, lastEvent: null }, meta))
+        continue
+      }
       const harvestSnapshot = harvest && (/^01_volatile\/[^/]+\.json$/.test(key) || key === '02_events/browser-context.json')
       const eventGroup = harvest ? harvestEventGroup(key) : undefined
       // LogHarvest publishes alternate representations of the same rows and keeps raw evidence separately.
@@ -358,6 +367,7 @@ export async function loadCase(file: File, timeZone: string | null, progress: (p
   if (coverage.length === 0 && !defaults.manifest) throw new LogImportError('O pacote não contém arquivos de eventos, inventários ou status de coleta reconhecidos.')
   progress(93)
   return { batch: merged, collection: { sources: coverage, snapshots, collectedAt: defaults.collectedAt,
+    ...(credentialReuse.length ? { credentialReuse } : {}),
     ...(defaults.manifest ? { manifest: defaults.manifest } : {}), ...(integrity ? { integrity } : {}) }, expanded }
 }
 
