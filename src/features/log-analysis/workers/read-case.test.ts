@@ -81,7 +81,8 @@ function harvestFiles() {
       OldestEventUtc: '2026-11-23T12:01:00Z', OldestAfterRequestedStart: true, Records: 800 }])],
     ['01_volatile/processos.json', JSON.stringify({ CapturedUtc: '2026-11-23T13:00:04Z', Data: [{ Pid: 42, Name: 'sshd' }] })],
     ['01_volatile/softwares.json', JSON.stringify({ CapturedUtc: '2026-11-23T13:00:04Z', Data: [
-      { DisplayName: 'Editor Demo', DisplayVersion: '2.4.1' }, { DisplayName: 'Leitor Demo', DisplayVersion: null },
+      { DisplayName: 'Editor Demo', DisplayVersion: '2.4.1', Scope: 'User', RegistrySource: 'Offline', UserSid: 'S-1-5-21-42-1001' },
+      { DisplayName: 'Leitor Demo', DisplayVersion: null },
     ] })],
     ['01_volatile/unit-files.json', JSON.stringify({ CapturedUtc: '2026-11-23T13:00:03Z', Data: ['demo.service'] })],
     ['02_events/events.json', JSON.stringify(events)],
@@ -492,7 +493,8 @@ describe('ZIP forense do LogsHarvest', () => {
     expect(result).toMatchObject({ kind: 'inventory', page: {
       total: 2,
       kinds: expect.arrayContaining([{ kind: 'software', label: 'Softwares instalados' }]),
-      items: [{ name: 'Editor Demo', version: '2.4.1' }, { name: 'Leitor Demo' }],
+      items: [{ name: 'Editor Demo', version: '2.4.1',
+        item: { fields: { Scope: 'User', RegistrySource: 'Offline', UserSid: 'S-1-5-21-42-1001' } } }, { name: 'Leitor Demo' }],
     } })
     if (result?.kind !== 'inventory') throw new Error('Resposta inesperada do worker')
     expect(result.page?.items[1]).not.toHaveProperty('version')
@@ -500,6 +502,24 @@ describe('ZIP forense do LogsHarvest', () => {
     expect(respond({ ...query, type: 'process', search: '' })).toMatchObject({ page: { total: 0 } })
     respond({ kind: 'view', token: 3, filters: { ...filters, hosts: ['outro-host'] }, sequence: null })
     expect(respond({ ...query, viewId: 3, search: '' })).toMatchObject({ page: { total: 0 } })
+  })
+
+  it('mantém inventário, navegação e entidades de todos os usuários quando a linha do tempo é filtrada por uma conta', async () => {
+    const files = harvestFiles()
+    files.set('01_volatile/usuarios-locais.json', JSON.stringify({ Data: [
+      { Name: 'outra-conta', SID: 'S-1-5-21-42-1001' },
+    ] }))
+    const { batch, collection } = await loadCase(storedZip(files), null, () => {})
+    const { respond } = createInvestigation(batch.events, { ...summarizeEvents(batch), collection })
+    for (const [token, filter] of ([{ user: 'demo' }, { entity: { kind: 'user', key: 'demo', label: 'demo' } }] as const).entries()) {
+      const viewId = token + 1
+      expect(respond({ kind: 'view', token: viewId, filters: { ...emptyFilters, ...filter }, sequence: null }))
+        .toMatchObject({ view: { eventCount: 4 } })
+      const page = { token: viewId + 10, viewId, offset: 0, limit: 10, search: '' } as const
+      expect(respond({ ...page, kind: 'inventory', type: 'software', sort: 'kind' })).toMatchObject({ page: { total: 2 } })
+      expect(respond({ ...page, kind: 'browsing', type: 'all', browser: '' })).toMatchObject({ page: { total: 1 } })
+      expect(respond({ ...page, kind: 'entities', type: 'user', search: 'outra-conta' })).toMatchObject({ page: { total: 1 } })
+    }
   })
 
   it('indexa UserId como identidade registrada quando o evento não informa uma conta', async () => {

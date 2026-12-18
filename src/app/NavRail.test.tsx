@@ -53,6 +53,9 @@ function showReport({ findings = [finding], mobile = false, browsing = false, en
       { kind: 'usuarios-locais', host: 'host-demo', collectedAt: end,
         fields: { Name: 'instalada', Domain: 'LAB', SID: 'S-1-5-21-42-2001' } },
       { kind: 'conexoes-tcp', host: 'host-demo', collectedAt: end, fields: { RemoteAddress: '198.51.100.19' } },
+      { kind: 'softwares', host: 'host-demo', collectedAt: end,
+        fields: { DisplayName: 'Aplicativo de perfil', DisplayVersion: '2.4', Scope: 'User',
+          UserSid: 'S-1-5-21-42-3001', RegistrySource: 'Offline' } },
     ] }
     if (storage) {
       const snapshot = { host: 'host-demo', collectedAt: end }
@@ -121,6 +124,14 @@ describe('navegação do relatório', () => {
     fireEvent.click(rail().getByRole('button', { name: 'Importar outro arquivo' }))
     expect(onImport).toHaveBeenCalledOnce()
     expect(within(screen.getByRole('region', { name: 'Filtros globais do caso' })).queryByRole('tablist')).toBeNull()
+  })
+
+  it('identifica software de um perfil desconectado pelo SID no Inventário', async () => {
+    showReport({ entities: true })
+    fireEvent.click(tab('Inventário'))
+    const inventory = within(await screen.findByRole('tabpanel', { name: 'Inventário' }))
+    expect(await inventory.findByText('Aplicativo de perfil', { selector: 'summary' })).toBeTruthy()
+    expect(inventory.getByText('Perfil desconectado · S-1-5-21-42-3001')).toBeTruthy()
   })
 
   it('exibe o sistema ativo e a instalação detectada no Inventário', async () => {

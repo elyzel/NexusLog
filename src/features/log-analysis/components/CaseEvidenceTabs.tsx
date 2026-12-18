@@ -148,6 +148,10 @@ export function InventoryTab({ request, viewId, zone, onEvent }: EvidenceProps) 
                 <pre tabIndex={0} className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] text-xs font-normal text-slate-200">{JSON.stringify(item.fields, null, 2)}</pre>
               </details>
               <span className="mt-1 block text-xs font-normal text-slate-300">{inventoryKinds[kind]} · {item.kind}</span>
+              {kind === 'software' && item.fields.Scope === 'User' && <p className="mt-1 text-xs text-slate-300">
+                {item.fields.RegistrySource === 'Offline' ? 'Perfil desconectado' : 'Instalação por usuário'}
+                {typeof item.fields.UserSid === 'string' && ' · ' + item.fields.UserSid}
+              </p>}
               {kind === 'os' && <p className="mt-1 text-xs text-slate-300">
                 {item.kind === 'sistema' ? 'Em execução na coleta' : 'Instalação detectada'}
                 {typeof item.fields.Volume === 'string' && ' · ' + item.fields.Volume}

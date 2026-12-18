@@ -210,6 +210,8 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
           Entidade · {filters.entity.label} ×
         </button>}
       </div>
+      {(filters.user || filters.entity?.kind === 'user') && ['inventario', 'navegacao', 'entidades'].includes(tab)
+        && <p className="text-sm text-slate-300">Esta seção mostra dados de todos os usuários dos hosts selecionados.</p>}
       <p aria-live="polite" aria-atomic="true" className="sr-only">Seção aberta · {reportSections.find(({ id }) => id === tab)?.label}</p>
       {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
       {loading && <p role="status" className="sr-only">Atualizando recorte…</p>}

@@ -92,8 +92,9 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
   let visibleSources: number[] = []
   let heat: CaseView['heatIntervals'] = []
   let heatCounts = new Map<string, number[]>()
-  let selection: typeof indexed = []
   let currentFilters: CaseFilters
+  let caseDataFilters: CaseFilters
+  let caseDataSelection: typeof indexed = []
   let entityIndex: ReturnType<typeof indexEntities> | undefined
   let inventoryIndex: ReturnType<typeof buildInventory> | undefined
   let browsingList: ReturnType<typeof buildBrowsingList> | undefined
@@ -101,6 +102,7 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
 
   function query(filters: CaseFilters, sequence: number | null): CaseView {
     currentFilters = filters
+    caseDataFilters = { ...filters, user: '', entity: filters.entity?.kind === 'user' ? undefined : filters.entity }
     entityIndex = inventoryIndex = undefined
     browsingList = undefined
     const hosts = new Set(filters.hosts.map(normalize))
@@ -109,9 +111,12 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
     const tactic = normalize(filters.tactic)
     const triage = triageCounters()
     const hostMatches = (host: string) => !hosts.size || hosts.has(host)
-    const matchesEntities = (item: typeof indexed[number]) => hostMatches(item.host)
-      && (!user || item.users.some((value) => value.includes(user))) && (!ip || item.ips.some((value) => value.includes(ip)))
-      && (!filters.entity || eventEntities(item.event).some((entity) => entity.kind === filters.entity?.kind && entity.key === filters.entity.key))
+    const matchesCase = (item: typeof indexed[number]) => hostMatches(item.host)
+      && (!ip || item.ips.some((value) => value.includes(ip)))
+      && (!caseDataFilters.entity || eventEntities(item.event).some((entity) => entity.kind === caseDataFilters.entity?.kind && entity.key === caseDataFilters.entity.key))
+    const matchesEntities = (item: typeof indexed[number]) => matchesCase(item)
+      && (!user || item.users.some((value) => value.includes(user)))
+      && (filters.entity?.kind !== 'user' || eventEntities(item.event).some((entity) => entity.kind === 'user' && entity.key === filters.entity?.key))
     const matchesTactic = (item: typeof indexed[number]) => !tactic || item.tactic === tactic
     const chosen = indexed.filter((item) => {
       if (!matchesEntities(item) || !intersects(item.row.time, filters.period)) return false
@@ -119,7 +124,9 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
       return matchesTactic(item)
     })
     const chosenIds = new Set(chosen.map(({ row }) => row.id))
-    selection = chosen
+    caseDataSelection = user || filters.entity?.kind === 'user'
+      ? indexed.filter((item) => matchesCase(item) && intersects(item.row.time, filters.period) && matchesTactic(item))
+      : chosen
     const sequenceIds = new Set(sequence === null ? [] : report.findings[sequence]?.eventIds ?? [])
     const findingIndexes: number[] = []
     const gaps: Period[] = []
@@ -213,7 +220,7 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
     return { timeline, triage: triage.finish(coverage), heatIntervals: heat, heatPeak, period: filters.period,
       start, end, eventCount: chosen.length, findingIndexes, density, points, markers, gaps,
       sourceIndexes, sourceCounts, snapshotCount, seqCount: sequenceIds.size, rowCount: visibleRows.length,
-      inventoryRankings: inventoryForRanking?.length ? rankInventoryEntities(inventoryForRanking, filters) : undefined }
+      inventoryRankings: inventoryForRanking?.length ? rankInventoryEntities(inventoryForRanking, caseDataFilters) : undefined }
   }
 
   function details(id: string, minutes: number) {
@@ -263,13 +270,13 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
     const offset = Math.max(0, request.offset)
     const end = offset + Math.min(100, Math.max(0, request.limit))
     if (kind === 'inventory') {
-      if (active && currentFilters) inventoryIndex ??= buildInventory(report.collection?.snapshots ?? [], indexed, selection, currentFilters, info.period)
+      if (active && currentFilters) inventoryIndex ??= buildInventory(report.collection?.snapshots ?? [], indexed, caseDataSelection, caseDataFilters, info.period)
       return { kind, token, viewId: request.viewId, page: active && inventoryIndex
         ? inventoryIndex.list(request.type, request.search, request.sort, offset, end) : null }
     }
     if (kind === 'browsing') {
       if (!active) return { kind, token, viewId: request.viewId, page: null }
-      browsingList ??= buildBrowsingList(selection)
+      browsingList ??= buildBrowsingList(caseDataSelection)
       return { kind, token, viewId: request.viewId,
         page: browsingList(request.type, request.browser, request.search, offset, end) }
     }
@@ -281,7 +288,7 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
       return { kind, ...reply, page: storageIndex.device(request.id, currentFilters, offset, end) }
     }
     if (kind === 'entities' || kind === 'entity') {
-      if (active && currentFilters) entityIndex ??= indexEntities(selection, report.collection?.snapshots, currentFilters)
+      if (active && currentFilters) entityIndex ??= indexEntities(caseDataSelection, report.collection?.snapshots, caseDataFilters)
       if (kind === 'entities') return { kind, token, viewId: request.viewId,
         page: active && entityIndex ? entityIndex.list(request.type, request.search, offset, end) : null }
       const relationOffset = Math.max(0, request.relationOffset)
