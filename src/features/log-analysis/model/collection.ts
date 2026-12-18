@@ -34,6 +34,8 @@ export interface CredentialEventReference {
   eventId: number
   recordId: string
   timeUtc: string
+  source?: 'DomainController'
+  sourcePath?: string
 }
 
 export const credentialPriorities = ['Alta', 'Media', 'Baixa', 'Inconclusivo'] as const
@@ -49,16 +51,24 @@ export interface CredentialReuseSignal {
   logonType: 3 | 4 | 5
   repositoryContext: string
   storeReferences: number[]
-  evidence: Array<CredentialEventReference & { change?: CredentialEventReference; matchBasis?: string }>
+  evidence: Array<CredentialEventReference & { change?: CredentialEventReference; matchBasis?: string; targetSid?: string }>
 }
 
 export interface CredentialReuseArtifact {
   path: string
   machine: string
+  caseId?: string
   signals: CredentialReuseSignal[]
 }
 
+export interface DomainPasswordChanges {
+  caseId: string
+  path: string
+  changes: Array<CredentialEventReference & { account: string; domain: string; targetSid: string }>
+}
+
 export interface CaseCollection {
+  domainPasswordChanges?: DomainPasswordChanges[]
   credentialReuse?: CredentialReuseArtifact[]
   sources: CollectionStatus[]
   snapshots: SnapshotItem[]

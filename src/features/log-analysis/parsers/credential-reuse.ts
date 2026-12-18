@@ -1,4 +1,4 @@
-import { credentialPriorities, type CredentialEventReference, type CredentialReuseArtifact, type CredentialReuseSignal } from '../model/collection'
+import { credentialPriorities, type CredentialEventReference, type CredentialReuseArtifact, type CredentialReuseSignal, type DomainPasswordChanges } from '../model/collection'
 import { LogImportError } from './records'
 
 function invalid(): never {
@@ -22,7 +22,7 @@ function reference(value: Record<string, unknown>, ids: number[]): CredentialEve
   return { eventId, recordId, timeUtc, host: string(value.Host) }
 }
 
-export function parseCredentialReuse(text: string, path: string): CredentialReuseArtifact {
+export function parseCredentialReuse(text: string, path: string, caseId?: string): CredentialReuseArtifact {
   const report = object(JSON.parse(text))
   if (report.SchemaVersion !== 1 || !Array.isArray(report.Signals) || !string(report.ComputerName)) invalid()
   const signals = report.Signals.map((value: unknown): CredentialReuseSignal => {
@@ -33,9 +33,13 @@ export function parseCredentialReuse(text: string, path: string): CredentialReus
         || !Array.isArray(row.Evidence) || !row.Evidence.length || row.FailureCount !== row.Evidence.length) invalid()
     const evidence = row.Evidence.map((entry: unknown) => {
       const event = object(entry)
-      if (!event.Change) return reference(event, [4625])
+      const failure = reference(event, [4625])
+      const targetSid = string(event.TargetSid)
+      const identity = targetSid ? { targetSid } : {}
+      if (!event.Change) return { ...failure, ...identity }
       const change = object(event.Change)
-      return { ...reference(event, [4625]), change: reference(change, [4723, 4724]), matchBasis: string(change.MatchBasis) }
+      const origin = change.Source === 'DomainController' ? { source: 'DomainController' as const } : {}
+      return { ...failure, ...identity, change: { ...reference(change, [4723, 4724]), ...origin }, matchBasis: string(change.MatchBasis) }
     })
     const storeReferences = Array.isArray(row.StoreReferences)
       ? row.StoreReferences.filter((index): index is number => typeof index === 'number' && Number.isSafeInteger(index) && index > 0) : []
@@ -46,5 +50,23 @@ export function parseCredentialReuse(text: string, path: string): CredentialReus
       process: string(row.Process), repositoryContext: string(row.RepositoryContext),
     }
   })
-  return { path, machine: string(report.ComputerName), signals }
+  return { path, machine: string(report.ComputerName), caseId, signals }
+}
+
+export function parseDomainPasswordChanges(text: string, path: string, caseId: string, host: string): DomainPasswordChanges {
+  const report = object(JSON.parse(text))
+  const machine = string(report.ComputerName).toLowerCase()
+  if (report.SchemaVersion !== 1 || string(report.CaseId).toLowerCase() !== caseId.toLowerCase()
+      || machine !== host.toLowerCase() || !Array.isArray(report.Changes)) invalid()
+  const changes = report.Changes.map((value: unknown) => {
+    const row = object(value)
+    const event = reference(row, [4723, 4724])
+    const account = string(row.Account).trim()
+    const domain = string(row.Domain).trim()
+    const targetSid = string(row.TargetSid)
+    if (row.Channel !== 'Security' || event.host.toLowerCase().split('.')[0] !== machine
+        || !account || !domain || !/^S-1-5-21-(?:\d+-){3}\d+$/i.test(targetSid)) invalid()
+    return { ...event, account, domain, targetSid, source: 'DomainController' as const }
+  })
+  return { path, caseId, changes }
 }

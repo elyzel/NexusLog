@@ -18,7 +18,7 @@ export function CredentialReuseFindings({ artifacts, zone }: { artifacts?: Crede
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
   if (!artifacts?.length) return null
-  const format = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'medium', timeZone: zone })
+  const format = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'medium', timeZone: zone === 'source' ? 'UTC' : zone })
   const normalized = query.trim().toLocaleLowerCase('pt-BR')
   const rows = artifacts.flatMap((artifact) => artifact.signals.map((signal, index) => ({ artifact, signal, index })))
     .filter(({ signal, artifact }) => (!priority || signal.priority === priority)
@@ -56,8 +56,8 @@ export function CredentialReuseFindings({ artifacts, zone }: { artifacts?: Crede
         <ol className="mt-2 max-h-80 list-decimal space-y-2 overflow-auto pl-5">
           {signal.evidence.map((event, eventIndex) => <li key={eventIndex}>
             <EventReference event={event} format={format} />
-            <br />{event.change ? <>Troca vinculada · <EventReference event={event.change} format={format} />
-              {event.matchBasis === 'SID' ? ' · SID' : event.matchBasis === 'DomainAndAccount' ? ' · Domínio e conta' : ''}</> : 'Sem troca vinculada'}
+            <br />{event.change ? <>{event.change.source === 'DomainController' ? 'Troca no controlador de domínio' : 'Troca vinculada'} · <EventReference event={event.change} format={format} />
+              {event.matchBasis === 'SID' ? ' · SID' : event.matchBasis === 'DomainAndAccount' ? ' · Domínio e conta' : ''}{event.change.sourcePath && <><br />Fonte da troca · {event.change.sourcePath}</>}</> : 'Sem troca vinculada'}
           </li>)}
         </ol>
       </details>

@@ -2,6 +2,7 @@
 
 import { emptyBatch, mergeBatch, summarizeEvents, type EventBatch } from '../analysis/analyze'
 import { createInvestigation, observedSources } from '../analysis/investigate'
+import { correlateDomainCredentialReuse } from '../analysis/domain-credential-reuse'
 import { completeInvestigationReport } from '../analysis/investigation-report'
 import { inspectTime, updateCollectionTimes } from '../analysis/temporal-import'
 import type { CaseCollection } from '../model/collection'
@@ -56,12 +57,13 @@ function finish(configuration: TimeConfiguration) {
   }
   worker.postMessage({ type: 'progress', percent: 94 })
   const analyzed = summarizeEvents(batch)
-  const effectiveCollection = converted ? updateCollectionTimes(collection, batch.events) : collection
+  const currentCollection = converted ? updateCollectionTimes(collection, batch.events) : collection
+  const effectiveCollection = correlateDomainCredentialReuse(currentCollection)
   const report = completeInvestigationReport(batch.events, effectiveCollection ? { ...analyzed, collection: effectiveCollection } : analyzed)
   const nextSession = createInvestigation(batch.events, report)
   worker.postMessage({
     type: 'ready', file,
-    report: report.collection ? { ...report, collection: { ...report.collection, snapshots: [] } } : report,
+    report: report.collection ? { ...report, collection: { ...report.collection, snapshots: [], domainPasswordChanges: undefined } } : report,
     investigation: nextSession.info,
     temporal: { profile: time.profile, configuration, preview },
   })
@@ -116,6 +118,12 @@ async function importLogs(request: ImportRequest) {
             collection.credentialReuse ??= []
             for (const artifact of result.collection.credentialReuse) {
               collection.credentialReuse.push({ ...artifact, path: pathFor(artifact.path) })
+            }
+          }
+          if (result.collection.domainPasswordChanges) {
+            collection.domainPasswordChanges ??= []
+            for (const artifact of result.collection.domainPasswordChanges) {
+              collection.domainPasswordChanges.push({ ...artifact, path: pathFor(artifact.path) })
             }
           }
           for (const row of result.collection.sources) collection.sources.push({ ...row, path: pathFor(row.path) })

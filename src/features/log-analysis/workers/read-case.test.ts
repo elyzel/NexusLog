@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { crc32 } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
 import { summarizeEvents } from '../analysis/analyze'
+import { correlateDomainCredentialReuse } from '../analysis/domain-credential-reuse'
 import { createInvestigation } from '../analysis/investigate'
 import type { ImportUpdate } from '../model/import'
 import { emptyFilters } from '../model/investigation'
@@ -101,6 +102,49 @@ function addSums(files: Map<string, string>) {
 }
 
 describe('importação de pacote de caso', () => {
+  it('cruza a falha da estação com a última troca válida do controlador em ZIPs verificados do mesmo caso', async () => {
+    const files = harvestFiles()
+    const stationPath = '02_events/credential-reuse-signals.json'
+    const failure = { Channel: 'Security', Host: 'PC-DEMO.lab.test', EventId: 4625,
+      RecordId: '10', TimeUtc: '2026-11-23T12:01:00.0000005Z' }
+    const signal = { Priority: 'Media', Account: 'svc-demo', Domain: 'LAB', Origin: 'PC-DEMO', LogonType: 3,
+      FailureCount: 3, RepositoryContext: 'Indicadores presentes', StoreReferences: [1],
+      Evidence: [failure, { ...failure, RecordId: '11', TargetSid: 'S-1-5-21-1-2-3-9000' },
+        { ...failure, RecordId: '12', TimeUtc: '2026-11-23T12:00:59.0000000Z' }] }
+    files.set(stationPath, JSON.stringify({ SchemaVersion: 1, ComputerName: 'PC-DEMO', Signals: [signal] }))
+    addSums(files)
+
+    const dcPath = '02_events/domain-password-changes.json'
+    const dcManifest = { CaseId: 'INC-1', Host: 'DC-DEMO', Platform: 'Windows', Steps: [] }
+    const change = { Channel: 'Security', Host: 'DC-DEMO.lab.test', EventId: 4724, RecordId: '100',
+      TimeUtc: '2026-11-23T12:01:00.0000001Z', Account: 'svc-demo', Domain: 'LAB', TargetSid: 'S-1-5-21-1-2-3-1000' }
+    const controller = new Map([
+      ['00_manifest/case.json', JSON.stringify(dcManifest)],
+      ['00_manifest/tool-info.json', '{"Tool":"LogHarvest"}'],
+      [dcPath, JSON.stringify({ SchemaVersion: 1, CaseId: 'INC-1', ComputerName: 'DC-DEMO', Changes: [
+        { ...change, EventId: 4723, RecordId: '99', TimeUtc: '2026-11-23T12:01:00Z' },
+        change, { ...change, RecordId: '101', TimeUtc: '2026-11-23T12:01:00.0000006Z' },
+      ] })],
+    ])
+    addSums(controller)
+
+    const station = await loadCase(storedZip(files), null, () => {})
+    const dc = await loadCase(storedZip(controller), null, () => {})
+    expect(dc.collection.domainPasswordChanges).toHaveLength(1)
+    const result = correlateDomainCredentialReuse({ ...station.collection, domainPasswordChanges: dc.collection.domainPasswordChanges })
+    expect(result?.credentialReuse?.[0].signals).toMatchObject([
+      { priority: 'Alta', evidence: [{ recordId: '10', matchBasis: 'DomainAndAccount',
+        change: { eventId: 4724, recordId: '100', host: 'DC-DEMO.lab.test', source: 'DomainController', sourcePath: dcPath } }] },
+      { priority: 'Media', evidence: [{ recordId: '11' }, { recordId: '12' }] },
+    ])
+    const separate = dc.collection.domainPasswordChanges?.map((artifact) => ({ ...artifact, caseId: 'INC-OUTRO' }))
+    const isolated = correlateDomainCredentialReuse({ ...station.collection, domainPasswordChanges: separate })
+    expect(isolated?.credentialReuse).toEqual(station.collection.credentialReuse)
+    controller.delete(sumsPath)
+    const unverified = await loadCase(storedZip(controller), null, () => {})
+    expect(unverified.collection.domainPasswordChanges).toBeUndefined()
+  })
+
   it('importa sinais de credenciais verificados sem criar eventos na linha do tempo', async () => {
     const files = harvestFiles()
     const path = '02_events/credential-reuse-signals.json'

@@ -103,7 +103,7 @@ function harvestStep(value: unknown): ManifestSource[] {
   const inventory = stage === 'volateis' || stage === 'credenciais'
   const paths = Array.isArray(files) ? files.flatMap((file) => {
     const path = typeof file === 'string' ? casePath(file) : undefined
-    return path && /^(?:01_volatile\/[^/]+\.json|02_events\/(?:events|browser-history|browser-downloads)\.(?:json|csv)|02_events\/browser-context\.json)$/i.test(path) ? [path] : []
+    return path && /^(?:01_volatile\/[^/]+\.json|02_events\/(?:events|browser-history|browser-downloads)\.(?:json|csv)|02_events\/(?:browser-context|credential-reuse-signals|domain-password-changes)\.json)$/i.test(path) ? [path] : []
   }) : []
   if (stage === 'volateis' && !paths.length) {
     const path = casePath(`01_volatile/${source}.json`)

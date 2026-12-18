@@ -1,11 +1,11 @@
 import { collectEvents, emptyBatch, mergeBatch, summarizeEvents, textReader, type EventBatch } from '../analysis/analyze'
 import { correctChannelStatus } from '../analysis/coverage-quality'
-import type { CollectionStatus, CredentialReuseArtifact, SnapshotItem } from '../model/collection'
+import type { CollectionStatus, CredentialReuseArtifact, DomainPasswordChanges, SnapshotItem } from '../model/collection'
 import type { EventOs, LogEvent } from '../model/log'
 import { checksumPath, verifyCaseChecksums } from '../parsers/case-checksums'
 import { parseCollectionLog, parseHarvestCoverage, parseManifest, type CaseManifest, type ManifestSource } from '../parsers/case-manifest'
 import { readZipDirectory, readZipEntry, type ZipEntry } from '../parsers/case-zip'
-import { parseCredentialReuse } from '../parsers/credential-reuse'
+import { parseCredentialReuse, parseDomainPasswordChanges } from '../parsers/credential-reuse'
 import { decodeText } from '../parsers/decode-text'
 import { prepareEvtx } from '../parsers/evtx'
 import { parseExtractor } from '../parsers/extractor'
@@ -268,6 +268,7 @@ export async function loadCase(file: File, timeZone: string | null, progress: (p
   const merged = emptyBatch()
   const snapshots: SnapshotItem[] = []
   const credentialReuse: CredentialReuseArtifact[] = []
+  const domainPasswordChanges: DomainPasswordChanges[] = []
   const matched = new Set<ManifestSource>()
   const harvestedEvents = new Set<string>()
   if (harvest) data.sort((left, right) => harvestPriority(left.relative) - harvestPriority(right.relative))
@@ -286,10 +287,21 @@ export async function loadCase(file: File, timeZone: string | null, progress: (p
     }
     try {
       if (harvest && key === '02_events/credential-reuse-signals.json') {
-        const artifact = parseCredentialReuse(decodeText(await extract(entry)), path)
+        const artifact = parseCredentialReuse(decodeText(await extract(entry)), path, verification ? defaults.manifest?.id : undefined)
         credentialReuse.push(artifact)
         coverage.push(observedStatus({ ...collectionRow(meta, path), host: artifact.machine, os: context.os,
           recordCount: artifact.signals.length, firstEvent: null, lastEvent: null }, meta))
+        continue
+      }
+      if (harvest && key === '02_events/domain-password-changes.json') {
+        const caseId = defaults.manifest?.id
+        if (!verification || !caseId || !defaults.host) {
+          throw new LogImportError('A correlação entre pacotes exige manifesto do caso e SHA-256 verificado.')
+        }
+        const evidence = parseDomainPasswordChanges(decodeText(await extract(entry)), path, caseId, defaults.host)
+        domainPasswordChanges.push(evidence)
+        coverage.push(observedStatus({ ...collectionRow(meta, path), host: defaults.host, os: context.os,
+          recordCount: evidence.changes.length, firstEvent: null, lastEvent: null }, meta))
         continue
       }
       const harvestSnapshot = harvest && (/^01_volatile\/[^/]+\.json$/.test(key) || key === '02_events/browser-context.json')
@@ -368,6 +380,7 @@ export async function loadCase(file: File, timeZone: string | null, progress: (p
   progress(93)
   return { batch: merged, collection: { sources: coverage, snapshots, collectedAt: defaults.collectedAt,
     ...(credentialReuse.length ? { credentialReuse } : {}),
+    ...(domainPasswordChanges.length ? { domainPasswordChanges } : {}),
     ...(defaults.manifest ? { manifest: defaults.manifest } : {}), ...(integrity ? { integrity } : {}) }, expanded }
 }
 
